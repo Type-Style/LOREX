@@ -88,6 +88,11 @@ describe('PopupInfo', () => {
 		expect(value?.nextElementSibling).toHaveTextContent('ignore');
 	});
 
+	it('hides battery when its value is not a number', () => {
+		renderPopup(<PopupInfo entry={makeEntry({ batproc: null as unknown as number })} cleanEntries={popupEntries} />);
+		expect(screen.queryByText('Battery')).not.toBeInTheDocument();
+	});
+
 	it('disables Self when only one entry is counted and enables it with two', () => {
 		const { unmount } = renderPopup(<PopupInfo entry={popupEntries[0]} cleanEntries={[popupEntries[0]]} />);
 		expect(screen.getByRole('button', { name: 'Self' })).toBeDisabled();

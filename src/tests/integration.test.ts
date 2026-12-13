@@ -1,4 +1,4 @@
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 import fs from "fs";
 import path from "path";
 import qs from "qs";
@@ -38,16 +38,8 @@ async function callServer(timestamp = new Date().getTime(), query: string, expec
     }
     expect(response.status).toBe(expectStatus);
   } else {
-    try {
-      await axios.head(url.toString());
-    } catch (error) {
-      const axiosError = error as AxiosError;
-      if (axiosError.response) {
-        expect(axiosError.response.status).toBe(expectStatus);
-      } else {
-        throw getAxiosTestError(error);
-      }
-    }
+    response = await axiosTestRequest(axios.head(url.toString(), { validateStatus: () => true }));
+    expect(response.status).toBe(expectStatus);
   }
 }
 
@@ -126,7 +118,7 @@ describe('/write', () => {
 
   // eslint-disable-next-line jest/expect-expect
   it('altitude can be below 0 it sends 200', async () => {
-    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=-99&speed=150.000&heading=180.0&key=test", 422);
+    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=-99&speed=150.000&heading=180.0&key=test", 200);
   });
 
   // eslint-disable-next-line jest/expect-expect
@@ -180,10 +172,9 @@ describe('/write', () => {
     await callServer(undefined, `user=xx&lat=45&lon=90&hdop=50&altitude=5000&speed=150&heading=180&batproc=${batproc}&key=test`, 200);
   });
 
-  it.each(['-1', '101', 'abc', '50abc', '', ' '])('with invalid batproc %j it sends 422', async (batproc) => {
-    const params = new URLSearchParams({ user: 'xx', lat: '45', lon: '90', timestamp: String(Date.now()), hdop: '50', altitude: '5000', speed: '150', heading: '180', batproc, key: 'test' });
-    const response = await axios.head(`http://localhost:80/write?${params}`, { validateStatus: () => true });
-    expect(response.status).toBe(422);
+  // eslint-disable-next-line jest/expect-expect
+  it.each(['-1', '101', 'abc', '50abc', '1e3', '', ' '])('with invalid batproc %j it sends 422', async (batproc) => {
+    await callServer(undefined, `user=xx&lat=45&lon=90&hdop=50&altitude=5000&speed=150&heading=180&batproc=${batproc}&key=test`, 422);
   });
 });
 

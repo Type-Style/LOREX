@@ -44,7 +44,7 @@ export default function PopupInfo({ entry, cleanEntries }: { entry: Models.IEntr
         </button>
       </dd>
 
-      {entry.batproc !== undefined && <>
+      {typeof entry.batproc === "number" && <>
         <dt>Battery</dt>
         <dd>{entry.batproc} %</dd>
       </>}

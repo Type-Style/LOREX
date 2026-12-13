@@ -232,13 +232,7 @@ export const entry = {
     query('heading').custom(checkNumber(0, 360, "integer")),
     query('eta').optional().custom((value) => checkTime(value, { allowZero: true })),
     query('eda').optional().custom(checkNumber(0, 10000000)),
-    query('batproc').optional().custom((value: unknown) => {
-      if (typeof value !== 'string' || !value.trim() || value.length > 12 ||
-        !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 100) {
-        throw new Error('Value should be between 0 and 100');
-      }
-      return true;
-    }),
+    query('batproc').optional().custom(checkNumber(0, 100, "number")),
     query("key").custom(checkKey),
     checkExact()
     // INFO: if message or any string gets added remember to escape
@@ -254,8 +248,8 @@ export function checkNumber(min: number, max: number, type: string = "float") {
       throw new Error('Should have a maximum of 11 digits');
     }
 
-    const number = type == "float" ? parseFloat(value) : parseInt(value);
-    if (isNaN(number) || number < min || number > max) {
+    const number = type == "number" ? Number(value) : type == "float" ? parseFloat(value) : parseInt(value);
+    if ((type == "number" && (typeof value !== "string" || !value.trim())) || isNaN(number) || number < min || number > max) {
       throw new Error(`Value should be between ${min} and ${max}`);
     }
     return true;
