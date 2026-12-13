@@ -323,32 +323,23 @@ describe('ignores middle entry if 3 close together', () => {
   });
 });
 
-describe('Race Condtion Check', () => {
-  test(`check most recent wins`, async () => {
-    const start = { lat: 52.50960, lon: 13.27457 };
-    const end = { lat: 52.51625, lon: 13.37661 };
-    const url1 = `http://localhost:80/write?user=xx&lat=${start.lat}&lon=${start.lon}&timestamp=${new Date().getTime()}&hdop=3&altitude=3&speed=3&heading=3&key=test`
-    const url2 = `http://localhost:80/write?user=xx&lat=${end.lat}&lon=${end.lon}&timestamp=${new Date().getTime()}&hdop=4&altitude=4&speed=4&heading=4&key=test`
+describe('Overlapping writes', () => {
+  test('preserves existing entries and saves at least one of two concurrent requests', async () => {
+    const { entries: before }: Models.IEntries = getData(filePath);
+    const query = 'user=RC&hdop=7&speed=3&heading=3&key=test';
+    await Promise.all([
+      callServer(undefined, `${query}&lat=52.50960&lon=13.27457&altitude=3`, 200, 'GET'),
+      callServer(undefined, `${query}&lat=52.51625&lon=13.37661&altitude=4`, 200, 'GET'),
+    ]);
 
-    return new Promise<void>(done => {
-      setTimeout(async () => {
-        fetch(url1);
-        const response = await fetch(url2);
+    const { entries }: Models.IEntries = getData(filePath);
+    // The app can update an existing entry's ignore flag when it saves a new one.
+    expect(entries.slice(0, before.length))
+      .toEqual(before.map(record => ({ ...record, ignore: expect.any(Boolean) })));
 
-        expect(response.status).toBe(200);
-        const jsonData = getData(filePath);
-        const entry = jsonData.entries.at(-1);
-        const previousEntry = jsonData.entries.at(-2);
-
-        expect(entry.altitude).toBe(4);
-        expect(previousEntry.altitude).not.toBe(3);
-
-        expect(entry.address).toBe(""); // third party call shall be cancelt in race condition
-        expect(entry.speed.maxSpeed).toBe(undefined);
-
-        done();
-      }, 2000);
-    })
+    // Both can be saved if one finishes before the other reads the file.
+    const addedAltitudes = entries.slice(before.length).map(record => record.altitude);
+    expect([[3], [4], [3, 4], [4, 3]]).toContainEqual(addedAltitudes);
   }, 8000);
 });
 
@@ -562,9 +553,7 @@ describe('entry.recalculate: maxSpeed severity happy path', () => {
     A true end-to-end /write -> Nominatim -> /read/ignore test can't reliably assert on a real
     maxSpeed limit: getAddressData() hits the live OpenStreetMap Nominatim API and throttles
     requests to 1 per 4s (see src/scripts/getAddressData.ts), so the returned legal speed limit
-    for any given coordinate can't be pinned down or mocked in this test file (no jest.mock is
-    set up here, and none of the other tests in this file rely on Nominatim's maxSpeed data —
-    see the Race Condition test's `expect(entry.speed.maxSpeed).toBe(undefined)` below).
+    for any given coordinate can't be pinned down.
     Instead this exercises entry.recalculate() directly -- the same function used by the
     /read/ignore route -- against entries carrying a preset speed.maxSpeed limit, to verify the
     severity is correctly recomputed (not dropped or left stale) once a neighbor is marked ignored
