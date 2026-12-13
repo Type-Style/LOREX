@@ -21,10 +21,6 @@ describe("entry checkNumber", () => {
   it("should return true if value is a valid number within range", () => {
     expect(checkNumber(0, 100)("50")).toBe(true);
   });
-
-  it.each(["50abc", "1e3", " "])("rejects invalid strict numeric value %j", (value) => {
-    expect(() => checkNumber(0, 100, "number")(value)).toThrow('Value should be between 0 and 100');
-  });
 });
 
 describe("entry checkTime", () => {

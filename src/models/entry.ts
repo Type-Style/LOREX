@@ -142,7 +142,7 @@ export const entry = {
     entry.ignore = false;
     entry.eta = req.query.eta ? Number(req.query.eta) : undefined
     entry.eda = req.query.eda ? Number(req.query.eda) : undefined;
-    entry.batproc = req.query.batproc !== undefined ? Number(req.query.batproc) : undefined;
+    entry.batproc = req.query.batproc ? Number(req.query.batproc) : undefined;
 
     if (lastEntry && previousEntry) {
       entry.time = getTime(Number(req.query.timestamp), lastEntry); // time data is needed for ignore calculation
@@ -232,7 +232,7 @@ export const entry = {
     query('heading').custom(checkNumber(0, 360, "integer")),
     query('eta').optional().custom((value) => checkTime(value, { allowZero: true })),
     query('eda').optional().custom(checkNumber(0, 10000000)),
-    query('batproc').optional().custom(checkNumber(0, 100, "number")),
+    query('batproc').optional().custom(checkNumber(0, 100)),
     query("key").custom(checkKey),
     checkExact()
     // INFO: if message or any string gets added remember to escape
@@ -248,8 +248,8 @@ export function checkNumber(min: number, max: number, type: string = "float") {
       throw new Error('Should have a maximum of 11 digits');
     }
 
-    const number = type == "number" ? Number(value) : type == "float" ? parseFloat(value) : parseInt(value);
-    if ((type == "number" && (typeof value !== "string" || !value.trim())) || isNaN(number) || number < min || number > max) {
+    const number = type == "float" ? parseFloat(value) : parseInt(value);
+    if (isNaN(number) || number < min || number > max) {
       throw new Error(`Value should be between ${min} and ${max}`);
     }
     return true;

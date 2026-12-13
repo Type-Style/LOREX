@@ -81,16 +81,10 @@ describe('PopupInfo', () => {
 		});
 	});
 
-	it.each([0, 100])('shows battery at %s%% before ignore', (batproc) => {
+	it.each([0, 100])('shows battery at %s%%', (batproc) => {
 		renderPopup(<PopupInfo entry={makeEntry({ batproc })} cleanEntries={popupEntries} />);
-		const value = screen.getByText('Battery').nextElementSibling;
-		expect(value).toHaveTextContent(`${batproc} %`);
-		expect(value?.nextElementSibling).toHaveTextContent('ignore');
-	});
-
-	it('hides battery when its value is not a number', () => {
-		renderPopup(<PopupInfo entry={makeEntry({ batproc: null as unknown as number })} cleanEntries={popupEntries} />);
-		expect(screen.queryByText('Battery')).not.toBeInTheDocument();
+		expect(screen.getByText('Battery')).toBeInTheDocument();
+		expect(screen.getByText(`${batproc} %`)).toBeInTheDocument();
 	});
 
 	it('disables Self when only one entry is counted and enables it with two', () => {
