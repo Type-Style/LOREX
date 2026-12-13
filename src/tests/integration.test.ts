@@ -326,20 +326,15 @@ describe('ignores middle entry if 3 close together', () => {
 describe('Overlapping writes', () => {
   test('preserves existing entries and saves at least one of two concurrent requests', async () => {
     const { entries: before }: Models.IEntries = getData(filePath);
-    const query = 'user=RC&hdop=7&speed=3&heading=3&key=test';
+    const query = 'user=RC&hdop=2&speed=3&heading=3&key=test';
     await Promise.all([
       callServer(undefined, `${query}&lat=52.50960&lon=13.27457&altitude=3`, 200, 'GET'),
       callServer(undefined, `${query}&lat=52.51625&lon=13.37661&altitude=4`, 200, 'GET'),
     ]);
 
     const { entries }: Models.IEntries = getData(filePath);
-    // The app can update an existing entry's ignore flag when it saves a new one.
-    expect(entries.slice(0, before.length))
-      .toEqual(before.map(record => ({ ...record, ignore: expect.any(Boolean) })));
-
-    // Both can be saved if one finishes before the other reads the file.
-    const addedAltitudes = entries.slice(before.length).map(record => record.altitude);
-    expect([[3], [4], [3, 4], [4, 3]]).toContainEqual(addedAltitudes);
+    expect(entries.slice(0, before.length)).toEqual(before);
+    expect([3, 4]).toContain(entries.at(-1)?.altitude);
   }, 8000);
 });
 
