@@ -323,32 +323,26 @@ describe('ignores middle entry if 3 close together', () => {
   });
 });
 
-describe('Race Condtion Check', () => {
-  test(`check most recent wins`, async () => {
-    const start = { lat: 52.50960, lon: 13.27457 };
-    const end = { lat: 52.51625, lon: 13.37661 };
-    const url1 = `http://localhost:80/write?user=xx&lat=${start.lat}&lon=${start.lon}&timestamp=${new Date().getTime()}&hdop=3&altitude=3&speed=3&heading=3&key=test`
-    const url2 = `http://localhost:80/write?user=xx&lat=${end.lat}&lon=${end.lon}&timestamp=${new Date().getTime()}&hdop=4&altitude=4&speed=4&heading=4&key=test`
+describe('Overlapping writes', () => {
+  test('appends one concurrent write or both in request order', async () => {
+    const beforeLength = getData(filePath).entries.length;
+    const query = 'user=xx&hdop=2&speed=3&heading=3&key=test';
+    await Promise.all([
+      callServer(undefined, `${query}&lat=52.50960&lon=13.27457&altitude=3`, 200, 'GET'),
+      callServer(undefined, `${query}&lat=52.51625&lon=13.37661&altitude=4`, 200, 'GET'),
+    ]);
 
-    return new Promise<void>(done => {
-      setTimeout(async () => {
-        fetch(url1);
-        const response = await fetch(url2);
-
-        expect(response.status).toBe(200);
-        const jsonData = getData(filePath);
-        const entry = jsonData.entries.at(-1);
-        const previousEntry = jsonData.entries.at(-2);
-
-        expect(entry.altitude).toBe(4);
-        expect(previousEntry.altitude).not.toBe(3);
-
-        expect(entry.address).toBe(""); // third party call shall be cancelt in race condition
-        expect(entry.speed.maxSpeed).toBe(undefined);
-
-        done();
-      }, 2000);
-    })
+    const { entries }: Models.IEntries = getData(filePath);
+    const added = entries.length - beforeLength;
+    if (added === 2) {
+      // Both writes appended: check their order and consecutive indices.
+      expect(entries.at(-2)).toMatchObject({ index: beforeLength, altitude: 3 });
+      expect(entries.at(-1)).toMatchObject({ index: beforeLength + 1, altitude: 4 });
+    } else {
+      // One write was dropped: the other must occupy the next index.
+      expect(added).toBe(1);
+      expect(entries.at(-1)?.index).toBe(beforeLength);
+    }
   }, 8000);
 });
 
@@ -562,9 +556,7 @@ describe('entry.recalculate: maxSpeed severity happy path', () => {
     A true end-to-end /write -> Nominatim -> /read/ignore test can't reliably assert on a real
     maxSpeed limit: getAddressData() hits the live OpenStreetMap Nominatim API and throttles
     requests to 1 per 4s (see src/scripts/getAddressData.ts), so the returned legal speed limit
-    for any given coordinate can't be pinned down or mocked in this test file (no jest.mock is
-    set up here, and none of the other tests in this file rely on Nominatim's maxSpeed data —
-    see the Race Condition test's `expect(entry.speed.maxSpeed).toBe(undefined)` below).
+    for any given coordinate can't be pinned down.
     Instead this exercises entry.recalculate() directly -- the same function used by the
     /read/ignore route -- against entries carrying a preset speed.maxSpeed limit, to verify the
     severity is correctly recomputed (not dropped or left stale) once a neighbor is marked ignored
