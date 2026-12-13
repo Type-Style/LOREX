@@ -324,7 +324,7 @@ describe('ignores middle entry if 3 close together', () => {
 });
 
 describe('Overlapping writes', () => {
-  test('preserves existing entries and saves at least one of two concurrent requests', async () => {
+  test('preserves existing entries and saves one or both concurrent requests without duplicates', async () => {
     const { entries: before }: Models.IEntries = getData(filePath);
     const query = 'user=xx&hdop=2&speed=3&heading=3&key=test';
     await Promise.all([
@@ -334,7 +334,11 @@ describe('Overlapping writes', () => {
 
     const { entries }: Models.IEntries = getData(filePath);
     expect(entries.slice(0, before.length)).toEqual(before);
-    expect([3, 4]).toContain(entries.at(-1)?.altitude);
+
+    const addedAltitudes = entries.slice(before.length).map(record => record.altitude);
+    expect(addedAltitudes.length).toBeGreaterThan(0);
+    expect(addedAltitudes.every(altitude => altitude === 3 || altitude === 4)).toBe(true);
+    expect(addedAltitudes).toHaveLength(new Set(addedAltitudes).size);
   }, 8000);
 });
 
