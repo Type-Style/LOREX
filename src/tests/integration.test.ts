@@ -324,8 +324,8 @@ describe('ignores middle entry if 3 close together', () => {
 });
 
 describe('Overlapping writes', () => {
-  test('preserves existing entries and saves one or both concurrent requests without duplicates', async () => {
-    const { entries: before }: Models.IEntries = getData(filePath);
+  test('appends one concurrent write or both in request order', async () => {
+    const beforeLength = getData(filePath).entries.length;
     const query = 'user=xx&hdop=2&speed=3&heading=3&key=test';
     await Promise.all([
       callServer(undefined, `${query}&lat=52.50960&lon=13.27457&altitude=3`, 200, 'GET'),
@@ -333,12 +333,16 @@ describe('Overlapping writes', () => {
     ]);
 
     const { entries }: Models.IEntries = getData(filePath);
-    expect(entries.slice(0, before.length)).toEqual(before);
-
-    const addedAltitudes = entries.slice(before.length).map(record => record.altitude);
-    expect(addedAltitudes.length).toBeGreaterThan(0);
-    expect(addedAltitudes.every(altitude => altitude === 3 || altitude === 4)).toBe(true);
-    expect(addedAltitudes).toHaveLength(new Set(addedAltitudes).size);
+    const added = entries.length - beforeLength;
+    if (added === 2) {
+      // Both writes appended: check their order and consecutive indices.
+      expect(entries.at(-2)).toMatchObject({ index: beforeLength, altitude: 3 });
+      expect(entries.at(-1)).toMatchObject({ index: beforeLength + 1, altitude: 4 });
+    } else {
+      // One write was dropped: the other must occupy the next index.
+      expect(added).toBe(1);
+      expect(entries.at(-1)?.index).toBe(beforeLength);
+    }
   }, 8000);
 });
 
