@@ -326,7 +326,7 @@ describe('ignores middle entry if 3 close together', () => {
 describe('Overlapping writes', () => {
   test('preserves existing entries and saves at least one of two concurrent requests', async () => {
     const { entries: before }: Models.IEntries = getData(filePath);
-    const query = 'user=RC&hdop=2&speed=3&heading=3&key=test';
+    const query = 'user=xx&hdop=2&speed=3&heading=3&key=test';
     await Promise.all([
       callServer(undefined, `${query}&lat=52.50960&lon=13.27457&altitude=3`, 200, 'GET'),
       callServer(undefined, `${query}&lat=52.51625&lon=13.37661&altitude=4`, 200, 'GET'),
