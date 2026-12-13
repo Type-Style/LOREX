@@ -39,7 +39,8 @@ async function callServer(timestamp = new Date().getTime(), query: string, expec
     expect(response.status).toBe(expectStatus);
   } else {
     try {
-      await axios.head(url.toString());
+      response = await axios.head(url.toString());
+      expect(response.status).toBe(expectStatus);
     } catch (error) {
       const axiosError = error as AxiosError;
       if (axiosError.response) {
@@ -74,8 +75,13 @@ async function verifiedRequest(url: string, token: string) {
 
 describe('/write', () => {
   // eslint-disable-next-line jest/expect-expect
-  it('with all parameters correctly set it should succeed', async () => {
+  it('with all required parameters set it should succeed', async () => {
     await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=5000.000&speed=150.000&heading=180.0&key=test", 200);
+  });
+
+  // eslint-disable-next-line jest/expect-expect
+  it('with all required and optional parameters set it should succeed', async () => {
+    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=5000.000&speed=150.000&heading=180.0&eta=0&eda=1000&batproc=75&key=test", 200);
   });
 
   // eslint-disable-next-line jest/expect-expect
@@ -121,7 +127,7 @@ describe('/write', () => {
 
   // eslint-disable-next-line jest/expect-expect
   it('altitude can be below 0 it sends 200', async () => {
-    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=-99&speed=150.000&heading=180.0&key=test", 422);
+    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=-99&speed=150.000&heading=180.0&key=test", 200);
   });
 
   // eslint-disable-next-line jest/expect-expect
@@ -168,6 +174,16 @@ describe('/write', () => {
   // eslint-disable-next-line jest/expect-expect
   it('with eda correct it sends 200', async () => {
     await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=5000.000&speed=150.000&heading=180.0&eta=R3Pl4C3&eda=1000&key=test", 200, undefined, true);
+  });
+
+  // eslint-disable-next-line jest/expect-expect
+  it.each([0, 100, 50.5])('with batproc %s it sends 200', async (batproc) => {
+    await callServer(undefined, `user=xx&lat=45&lon=90&hdop=50&altitude=5000&speed=150&heading=180&batproc=${batproc}&key=test`, 200);
+  });
+
+  // eslint-disable-next-line jest/expect-expect
+  it.each(['-1', '101', 'abc', '', ' '])('with invalid batproc %j it sends 422', async (batproc) => {
+    await callServer(undefined, `user=xx&lat=45&lon=90&hdop=50&altitude=5000&speed=150&heading=180&batproc=${batproc}&key=test`, 422);
   });
 });
 

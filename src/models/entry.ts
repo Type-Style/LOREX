@@ -142,6 +142,7 @@ export const entry = {
     entry.ignore = false;
     entry.eta = req.query.eta ? Number(req.query.eta) : undefined
     entry.eda = req.query.eda ? Number(req.query.eda) : undefined;
+    entry.batproc = req.query.batproc ? Number(req.query.batproc) : undefined;
 
     if (lastEntry && previousEntry) {
       entry.time = getTime(Number(req.query.timestamp), lastEntry); // time data is needed for ignore calculation
@@ -231,6 +232,7 @@ export const entry = {
     query('heading').custom(checkNumber(0, 360, "integer")),
     query('eta').optional().custom((value) => checkTime(value, { allowZero: true })),
     query('eda').optional().custom(checkNumber(0, 10000000)),
+    query('batproc').optional().custom(checkNumber(0, 100)),
     query("key").custom(checkKey),
     checkExact()
     // INFO: if message or any string gets added remember to escape

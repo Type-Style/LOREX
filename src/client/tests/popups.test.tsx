@@ -39,7 +39,7 @@ const popupEntries = [
 		speed: { gps: 10.123, horizontal: 12, vertical: 1.25, total: 12.065, path: 13.456, maxSpeed: { value: 100, warning: false, alert: false } },
 		distance: { horizontal: 360, vertical: 37.5, total: 361.948, path: 403.68 },
 		time: { created, recieved: created + 550, uploadDuration: 0.55, diff: 30, path: 30450, createdString: '10:20:30' },
-		eta: created + 600000, eda: 2543.21,
+		eta: created + 600000, eda: 2543.21, batproc: 75,
 	}),
 	makeEntry({
 		index: 1, user: 'SECOND', lat: -33.865143, lon: 151.2099, altitude: -12.36,
@@ -76,8 +76,15 @@ describe('PopupInfo', () => {
 			Precision: expected.precision,
 			User: expected.user,
 			index: expected.index,
+			...(entry.batproc !== undefined ? { Battery: `${entry.batproc} %` } : {}),
 			ignore: 'ResetBeforeSelfAfter',
 		});
+	});
+
+	it.each([0, 100])('shows battery at %s%%', (batproc) => {
+		renderPopup(<PopupInfo entry={makeEntry({ batproc })} cleanEntries={popupEntries} />);
+		expect(screen.getByText('Battery')).toBeInTheDocument();
+		expect(screen.getByText(`${batproc} %`)).toBeInTheDocument();
 	});
 
 	it('disables Self when only one entry is counted and enables it with two', () => {
