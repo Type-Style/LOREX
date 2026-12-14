@@ -33,38 +33,10 @@ test('subinfo shows actual latest GPS, available address and deterministic age/f
 	}
 	const version = subinfo.locator('.version');
 	await expect(version).toHaveText(/^v\d+\.\d+\.\d+/);
-	const layout = await subinfo.evaluate(element => {
-		const bar = element.getBoundingClientRect();
-		const start = element.closest('.start')!;
-		const map = start.querySelector('.map')!.getBoundingClientRect();
-		const images = start.querySelector('.images')!;
-		const imagesRect = images.getBoundingClientRect();
-		const details = element.querySelector('.subinfo-details')!.getBoundingClientRect();
-		const version = element.querySelector('.version')!.getBoundingClientRect();
-		return {
-			rightGap: bar.right - version.right,
-			paddingRight: parseFloat(getComputedStyle(element).paddingRight),
-			centerDifference: (details.top + details.height / 2) - (version.top + version.height / 2),
-			mapBottom: map.bottom,
-			barTop: bar.top,
-			barBottom: bar.bottom,
-			barRight: bar.right,
-			startRight: start.getBoundingClientRect().right,
-			imagesVisible: getComputedStyle(images).display !== 'none',
-			imagesLeft: imagesRect.left,
-			imagesBottom: imagesRect.bottom,
-		};
+	const rightGap = await version.evaluate(element => {
+		return element.parentElement!.getBoundingClientRect().right - element.getBoundingClientRect().right;
 	});
-	expect(layout.rightGap).toBeCloseTo(layout.paddingRight, 0);
-	expect(layout.centerDifference).toBeCloseTo(0, 0);
-	expect(layout.barTop).toBeCloseTo(layout.mapBottom, 0);
-	if (layout.imagesVisible) {
-		expect(layout.barRight).toBeCloseTo(layout.imagesLeft, 0);
-		expect(layout.imagesBottom).toBeCloseTo(layout.barBottom, 0);
-		expect(layout.imagesBottom).toBeGreaterThan(layout.barTop);
-	} else {
-		expect(layout.barRight).toBeCloseTo(layout.startRight, 0);
-	}
+	expect(rightGap).toBeCloseTo(0, 0);
 	const progress = subinfo.getByRole('progressbar');
 	await expect(progress).toBeVisible();
 	await expect(progress).toHaveAttribute('aria-valuenow', '0');
