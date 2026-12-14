@@ -44,6 +44,11 @@ export default function PopupInfo({ entry, cleanEntries }: { entry: Models.IEntr
         </button>
       </dd>
 
+      {typeof entry.batproc === "number" && <>
+        <dt>Battery</dt>
+        <dd>{entry.batproc} %</dd>
+      </>}
+
       <dt>ignore</dt>
       <dd className="actions">
         <Button variant="contained" size="small" className="left blendIn" startIcon={<RestorePageIcon />} onClick={() => resetData()}>

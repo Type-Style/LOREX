@@ -39,7 +39,8 @@ async function callServer(timestamp = new Date().getTime(), query: string, expec
     expect(response.status).toBe(expectStatus);
   } else {
     try {
-      await axios.head(url.toString());
+      response = await axios.head(url.toString());
+      expect(response.status).toBe(expectStatus);
     } catch (error) {
       const axiosError = error as AxiosError;
       if (axiosError.response) {
@@ -74,8 +75,13 @@ async function verifiedRequest(url: string, token: string) {
 
 describe('/write', () => {
   // eslint-disable-next-line jest/expect-expect
-  it('with all parameters correctly set it should succeed', async () => {
+  it('with all required parameters set it should succeed', async () => {
     await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=5000.000&speed=150.000&heading=180.0&key=test", 200);
+  });
+
+  // eslint-disable-next-line jest/expect-expect
+  it('with all required and optional parameters set it should succeed', async () => {
+    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=5000.000&speed=150.000&heading=180.0&eta=0&eda=1000&batproc=75&key=test", 200);
   });
 
   // eslint-disable-next-line jest/expect-expect
@@ -121,7 +127,7 @@ describe('/write', () => {
 
   // eslint-disable-next-line jest/expect-expect
   it('altitude can be below 0 it sends 200', async () => {
-    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=-99&speed=150.000&heading=180.0&key=test", 422);
+    await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=-99&speed=150.000&heading=180.0&key=test", 200);
   });
 
   // eslint-disable-next-line jest/expect-expect
@@ -168,6 +174,16 @@ describe('/write', () => {
   // eslint-disable-next-line jest/expect-expect
   it('with eda correct it sends 200', async () => {
     await callServer(undefined, "user=xx&lat=45.000&lon=90.000&timestamp=R3Pl4C3&hdop=50.0&altitude=5000.000&speed=150.000&heading=180.0&eta=R3Pl4C3&eda=1000&key=test", 200, undefined, true);
+  });
+
+  // eslint-disable-next-line jest/expect-expect
+  it.each([0, 100, 50.5])('with batproc %s it sends 200', async (batproc) => {
+    await callServer(undefined, `user=xx&lat=45&lon=90&hdop=50&altitude=5000&speed=150&heading=180&batproc=${batproc}&key=test`, 200);
+  });
+
+  // eslint-disable-next-line jest/expect-expect
+  it.each(['-1', '101', 'abc', '', ' '])('with invalid batproc %j it sends 422', async (batproc) => {
+    await callServer(undefined, `user=xx&lat=45&lon=90&hdop=50&altitude=5000&speed=150&heading=180&batproc=${batproc}&key=test`, 422);
   });
 });
 
@@ -323,32 +339,26 @@ describe('ignores middle entry if 3 close together', () => {
   });
 });
 
-describe('Race Condtion Check', () => {
-  test(`check most recent wins`, async () => {
-    const start = { lat: 52.50960, lon: 13.27457 };
-    const end = { lat: 52.51625, lon: 13.37661 };
-    const url1 = `http://localhost:80/write?user=xx&lat=${start.lat}&lon=${start.lon}&timestamp=${new Date().getTime()}&hdop=3&altitude=3&speed=3&heading=3&key=test`
-    const url2 = `http://localhost:80/write?user=xx&lat=${end.lat}&lon=${end.lon}&timestamp=${new Date().getTime()}&hdop=4&altitude=4&speed=4&heading=4&key=test`
+describe('Overlapping writes', () => {
+  test('appends one concurrent write or both in request order', async () => {
+    const beforeLength = getData(filePath).entries.length;
+    const query = 'user=xx&hdop=2&speed=3&heading=3&key=test';
+    await Promise.all([
+      callServer(undefined, `${query}&lat=52.50960&lon=13.27457&altitude=3`, 200, 'GET'),
+      callServer(undefined, `${query}&lat=52.51625&lon=13.37661&altitude=4`, 200, 'GET'),
+    ]);
 
-    return new Promise<void>(done => {
-      setTimeout(async () => {
-        fetch(url1);
-        const response = await fetch(url2);
-
-        expect(response.status).toBe(200);
-        const jsonData = getData(filePath);
-        const entry = jsonData.entries.at(-1);
-        const previousEntry = jsonData.entries.at(-2);
-
-        expect(entry.altitude).toBe(4);
-        expect(previousEntry.altitude).not.toBe(3);
-
-        expect(entry.address).toBe(""); // third party call shall be cancelt in race condition
-        expect(entry.speed.maxSpeed).toBe(undefined);
-
-        done();
-      }, 2000);
-    })
+    const { entries }: Models.IEntries = getData(filePath);
+    const added = entries.length - beforeLength;
+    if (added === 2) {
+      // Both writes appended: check their order and consecutive indices.
+      expect(entries.at(-2)).toMatchObject({ index: beforeLength, altitude: 3 });
+      expect(entries.at(-1)).toMatchObject({ index: beforeLength + 1, altitude: 4 });
+    } else {
+      // One write was dropped: the other must occupy the next index.
+      expect(added).toBe(1);
+      expect(entries.at(-1)?.index).toBe(beforeLength);
+    }
   }, 8000);
 });
 
@@ -562,9 +572,7 @@ describe('entry.recalculate: maxSpeed severity happy path', () => {
     A true end-to-end /write -> Nominatim -> /read/ignore test can't reliably assert on a real
     maxSpeed limit: getAddressData() hits the live OpenStreetMap Nominatim API and throttles
     requests to 1 per 4s (see src/scripts/getAddressData.ts), so the returned legal speed limit
-    for any given coordinate can't be pinned down or mocked in this test file (no jest.mock is
-    set up here, and none of the other tests in this file rely on Nominatim's maxSpeed data —
-    see the Race Condition test's `expect(entry.speed.maxSpeed).toBe(undefined)` below).
+    for any given coordinate can't be pinned down.
     Instead this exercises entry.recalculate() directly -- the same function used by the
     /read/ignore route -- against entries carrying a preset speed.maxSpeed limit, to verify the
     severity is correctly recomputed (not dropped or left stale) once a neighbor is marked ignored

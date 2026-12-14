@@ -29,6 +29,7 @@ export interface WriteParams {
 	key?: string;
 	eta?: number;
 	eda?: number;
+	batproc?: number;
 }
 
 // checkNumber caps values at 12 characters
@@ -60,6 +61,7 @@ export function buildWriteUrl(params: WriteParams = {}): string {
 	});
 	if (params.eta !== undefined) { query.set('eta', String(params.eta)); }
 	if (params.eda !== undefined) { query.set('eda', String(params.eda)); }
+	if (params.batproc !== undefined) { query.set('batproc', String(params.batproc)); }
 
 	return `/write?${query}`;
 }

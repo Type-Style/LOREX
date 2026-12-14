@@ -101,6 +101,11 @@ function Login() {
       })
       const token = response.data.token;
       localStorage.setItem("jwt", token);
+      if (typeof response.data.version === 'string' && response.data.version) {
+        localStorage.setItem("version", response.data.version);
+      } else {
+        localStorage.removeItem("version");
+      }
       contextObj.setLogin(true);
       setMessageObj({ isError: false, status: <CheckIcon />, message: "Success!" })
 

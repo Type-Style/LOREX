@@ -37,10 +37,15 @@ describe('Start page logged out', () => {
 describe('Start page logged in (E2E against the real dev server)', () => {
 	let token: string;
 	let serverEntries: Models.IEntry[];
+	let version: string;
 
 	beforeAll(async () => {
-		token = await realLogin();
+		const login = await realLogin();
+		if (!login.version) { throw new Error('expected a version in the login response'); }
+		token = login.token;
+		version = login.version;
 		localStorage.setItem('jwt', token);
+		localStorage.setItem('version', version);
 
 		// read the current server state up front so the assertions below
 		// stay correct whether or not test data exists today
@@ -52,12 +57,14 @@ describe('Start page logged in (E2E against the real dev server)', () => {
 
 	afterAll(() => {
 		localStorage.removeItem('jwt');
+		localStorage.removeItem('version');
 	});
 
 	it('fetches real data and renders the matching state', async () => {
 		render(<StatefulContext initialLoggedIn={true} initialUserInfo={currentUserInfo()}><Start /></StatefulContext>);
 
 		expect(screen.getByText('Logged In')).toBeInTheDocument();
+		expect(await screen.findByText(`v${version}`)).toHaveClass('version');
 
 		// welcome message built from the real JWT
 		expect(screen.getByText(TEST_USER)).toBeInTheDocument();
@@ -76,13 +83,17 @@ describe('Start page logged in (E2E against the real dev server)', () => {
 	it('logs out via the button and clears local storage', async () => {
 		const user = userEvent.setup();
 		render(<StatefulContext initialLoggedIn={true} initialUserInfo={currentUserInfo()}><Start /></StatefulContext>);
+		expect(await screen.findByText(`v${version}`)).toBeInTheDocument();
 
 		await user.click(screen.getByText('Logged In'));
 
 		expect(screen.getByText('Logged Out')).toBeInTheDocument();
+		expect(screen.queryByText(`v${version}`)).not.toBeInTheDocument();
 		expect(localStorage.getItem('jwt')).toBeNull();
+		expect(localStorage.getItem('version')).toBeNull();
 
 		localStorage.setItem('jwt', token); // restore for the remaining tests, the click cleared everything
+		localStorage.setItem('version', version);
 	});
 });
 
