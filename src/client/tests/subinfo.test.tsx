@@ -12,15 +12,28 @@ describe('Subinfo', () => {
     // Keep import/Suspense scheduling real while controlling the progress interval and clock.
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     vi.setSystemTime(now);
+    localStorage.setItem('version', '1.2.3-test');
   });
 
   afterEach(() => {
     cleanup();
+    localStorage.removeItem('version');
     vi.useRealTimers();
   });
 
-  it.each([false, true])('renders nothing without entries or fetch times (logged in: %s)', (isLoggedIn) => {
-    const { container } = render(<Subinfo entries={[]} isLoggedIn={isLoggedIn} fetchTimes={noFetchTimes} />);
+  it('only shows the stored version while logged in, even without entries', () => {
+    const { container, rerender } = render(<Subinfo entries={[]} isLoggedIn={false} fetchTimes={noFetchTimes} />);
+
+    expect(container).toBeEmptyDOMElement();
+    rerender(<Subinfo entries={[]} isLoggedIn fetchTimes={noFetchTimes} />);
+    expect(screen.getByText('v1.2.3-test')).toHaveClass('version');
+    rerender(<Subinfo entries={[]} isLoggedIn={false} fetchTimes={noFetchTimes} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('omits the version when an existing session has none stored', () => {
+    localStorage.removeItem('version');
+    const { container } = render(<Subinfo entries={[]} isLoggedIn fetchTimes={noFetchTimes} />);
 
     expect(container).toBeEmptyDOMElement();
   });
@@ -29,7 +42,8 @@ describe('Subinfo', () => {
     const entries = [makeEntry({ address: 'Previous address' }), makeEntry({ lat: 51.25, lon: -0.5 })];
     const { container } = render(<Subinfo entries={entries} isLoggedIn fetchTimes={noFetchTimes} />);
 
-    expect(Array.from(container.children, element => [element.tagName, element.className, element.textContent])).toEqual([
+    const details = container.querySelector('.subinfo-details')!;
+    expect(Array.from(details.children, element => [element.tagName, element.className, element.textContent])).toEqual([
       ['STRONG', 'info noDivider', 'GPS:'],
       ['A', 'info', '51.25 / -0.5'],
       ['SPAN', 'info', 'Test Street, Test Town'],
@@ -38,13 +52,14 @@ describe('Subinfo', () => {
     expect(screen.getByRole('link', { name: '51.25 / -0.5' })).toHaveAttribute('href',
       'https://www.openstreetmap.org/?mlat=51.25&mlon=-0.5&zoom=12&marker=51.25/-0.5#map=13/51.25/-0.5');
     expect(screen.queryByText('Previous address')).not.toBeInTheDocument();
+    expect(screen.getByText('v1.2.3-test')).toHaveClass('version');
   });
 
   it.each([undefined, ''])('omits the address span when the latest address is %s', (address) => {
     const entries = [makeEntry(), makeEntry({ address })];
     const { container } = render(<Subinfo entries={entries} isLoggedIn fetchTimes={noFetchTimes} />);
 
-    expect(Array.from(container.children, element => element.textContent)).toEqual([
+    expect(Array.from(container.querySelector('.subinfo-details')!.children, element => element.textContent)).toEqual([
       'GPS:', '50 / 8', 'Instant',
     ]);
     expect(container.querySelectorAll('span.info')).toHaveLength(1);
@@ -65,6 +80,7 @@ describe('Subinfo', () => {
     const { rerender } = render(<Subinfo entries={[entry]} isLoggedIn fetchTimes={noFetchTimes} />);
 
     expect(screen.getByText('2 minutes ago')).toHaveClass('info');
+    expect(screen.getByText('v1.2.3-test')).toBeInTheDocument();
     expect(screen.queryByText('11:58:00')).not.toBeInTheDocument();
 
     vi.setSystemTime(now + 60000);
@@ -76,6 +92,7 @@ describe('Subinfo', () => {
     expect(screen.queryByText('3 minutes ago')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '50 / 8' })).toBeInTheDocument();
     expect(screen.getByText(entry.address!)).toBeInTheDocument();
+    expect(screen.queryByText('v1.2.3-test')).not.toBeInTheDocument();
   });
 
   it.each([

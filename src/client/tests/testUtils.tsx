@@ -55,17 +55,17 @@ export async function fetchCsrfToken(): Promise<string> {
 
 /**
  * Performs a real login against the running dev server (csrf + credentials)
- * and returns the JWT. No mocking; uses the dev-only TEST account.
+ * and returns the login response. No mocking; uses the dev-only TEST account.
  */
-export async function realLogin(): Promise<string> {
+export async function realLogin(): Promise<{ token: string, version: string | null }> {
 	const csrfToken = await fetchCsrfToken();
 
 	const body = new URLSearchParams({ user: TEST_USER, password: TEST_PASSWORD, csrfToken }).toString();
-	const response = await axios.post<{ token: string }>('/login', body, {
+	const response = await axios.post<{ token: string, version: string | null }>('/login', body, {
 		headers: { 'content-type': 'application/x-www-form-urlencoded' },
 	});
 
-	return response.data.token;
+	return response.data;
 }
 
 /**

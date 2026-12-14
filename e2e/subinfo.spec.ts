@@ -31,6 +31,20 @@ test('subinfo shows actual latest GPS, available address and deterministic age/f
 		testInfo.annotations.push({ type: 'address-coverage-gap', description });
 		console.warn(description);
 	}
+	const version = subinfo.locator('.version');
+	await expect(version).toHaveText(/^v\d+\.\d+\.\d+/);
+	const layout = await subinfo.evaluate(element => {
+		const bar = element.getBoundingClientRect();
+		const details = element.querySelector('.subinfo-details')!.getBoundingClientRect();
+		const version = element.querySelector('.version')!.getBoundingClientRect();
+		return {
+			rightGap: bar.right - version.right,
+			paddingRight: parseFloat(getComputedStyle(element).paddingRight),
+			centerDifference: (details.top + details.height / 2) - (version.top + version.height / 2),
+		};
+	});
+	expect(layout.rightGap).toBeCloseTo(layout.paddingRight, 0);
+	expect(layout.centerDifference).toBeCloseTo(0, 0);
 	const progress = subinfo.getByRole('progressbar');
 	await expect(progress).toBeVisible();
 	await expect(progress).toHaveAttribute('aria-valuenow', '0');
