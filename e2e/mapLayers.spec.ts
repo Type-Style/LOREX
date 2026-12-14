@@ -15,13 +15,16 @@ test('switching same-style basemaps updates tiles and applies then releases loca
 	const zoomOut = map.getByRole('button', { name: 'Zoom out', exact: true });
 	const selectLayer = async (name: string) => {
 		const option = controls.getByLabel(name, { exact: true });
-		if (!await option.isVisible()) {
-			// Keyboard activation avoids hover expansion hiding the toggle mid-click.
-			await controls.locator('.leaflet-control-layers-toggle').press('Enter');
-		}
-		await expect(option).toBeEnabled();
-		await option.press('Space');
-		await expect(option).toBeChecked();
+		await expect(async () => {
+			if (!await option.isVisible()) {
+				// Keyboard activation avoids hover expansion hiding the toggle mid-click.
+				await controls.locator('.leaflet-control-layers-toggle').press('Enter');
+			}
+			await expect(option).toBeVisible({ timeout: 500 });
+			await expect(option).toBeEnabled({ timeout: 500 });
+			if (!await option.isChecked()) { await option.press('Space'); }
+			await expect(option).toBeChecked({ timeout: 500 });
+		}).toPass({ timeout: 5000 });
 	};
 	const expectTiles = async (source: string) => {
 		// Leaflet gives the current zoom level's container z-index maxZoom (19); retained levels sit lower.
