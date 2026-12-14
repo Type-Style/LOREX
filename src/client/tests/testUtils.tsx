@@ -55,7 +55,7 @@ export async function fetchCsrfToken(): Promise<string> {
 
 /**
  * Performs a real login against the running dev server (csrf + credentials)
- * and returns the login response. No mocking; uses the dev-only TEST account.
+ * and returns the JWT and version. No mocking; uses the dev-only TEST account.
  */
 export async function realLogin(): Promise<{ token: string, version: string | null }> {
 	const csrfToken = await fetchCsrfToken();

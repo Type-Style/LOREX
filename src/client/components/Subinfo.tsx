@@ -19,17 +19,19 @@ export default function Subinfo({ entries, isLoggedIn, fetchTimes }: {
         </Suspense>
       }
 
-      {lastEntry &&
-        <div className="subinfo-details">
-          <strong className="info noDivider">GPS:</strong>
-          <a href={`https://www.openstreetmap.org/?mlat=${lastEntry.lat}&mlon=${lastEntry.lon}&zoom=12&marker=${lastEntry.lat}/${lastEntry.lon}#map=13/${lastEntry.lat}/${lastEntry.lon}`} className="info">{lastEntry.lat} / {lastEntry.lon}</a>
-          {lastEntry.address &&
-            <span className="info">{lastEntry.address}</span>
-          }
-          <span className="info">{isLoggedIn ? timeAgo(lastEntry.time.created) : lastEntry.time.createdString}</span>
-        </div>
-      }
-      {isLoggedIn && <Version />}
+      <div className="subinfo-content">
+        {lastEntry &&
+          <div className="subinfo-details">
+            <strong className="info noDivider">GPS:</strong>
+            <a href={`https://www.openstreetmap.org/?mlat=${lastEntry.lat}&mlon=${lastEntry.lon}&zoom=12&marker=${lastEntry.lat}/${lastEntry.lon}#map=13/${lastEntry.lat}/${lastEntry.lon}`} className="info">{lastEntry.lat} / {lastEntry.lon}</a>
+            {lastEntry.address &&
+              <span className="info">{lastEntry.address}</span>
+            }
+            <span className="info">{isLoggedIn ? timeAgo(lastEntry.time.created) : lastEntry.time.createdString}</span>
+          </div>
+        }
+        {isLoggedIn && <Version />}
+      </div>
     </>
   );
 }

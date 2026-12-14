@@ -127,20 +127,12 @@
 
 		&.subinfo {
 			grid-column: 1 / -1;
-			grid-row: 5;
-			display: grid;
-			grid-template-columns: minmax(0, 1fr) auto;
-			align-items: center;
 			font-size: 1.2em;
 			padding: 0.5rem 0.8rem;
 
 			@media (min-width: 35em) {
 				padding: 0.7rem 2rem;
-			}
-
-			.MuiLinearProgress-root,
-			.loading.line {
-				grid-column: 1 / -1;
+				grid-column: 1 / 2;
 			}
 
 			.MuiLinearProgress-root {
@@ -150,6 +142,16 @@
 
 				@media (min-width: 30em) {
 					margin: -0.7rem 1em 1em -2rem;
+				}
+			}
+
+			.subinfo-content {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) auto;
+				align-items: center;
+
+				&:empty {
+					display: none;
 				}
 			}
 

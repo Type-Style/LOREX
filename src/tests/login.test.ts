@@ -1,6 +1,8 @@
 import axios, { AxiosError } from 'axios';
 import qs from 'qs';
-import { getAxiosTestError } from './axiosTestError';
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { axiosTestRequest, getAxiosTestError } from './axiosTestError';
 
 jest.setTimeout(10000);
 
@@ -81,21 +83,27 @@ describe('Login', () => {
 
 
   it('test invalid credentials to return error', async () => {
-    try {
-      userDataWithToken.csrfToken = csrfToken;
-      await axios.post('http://localhost:80/login', qs.stringify(userDataWithToken));
-    } catch (error) {
-      const axiosError = error as AxiosError;
-      if (axiosError.response) {
-        expect(axiosError.response.status).toBe(403);
-        if (axiosError.response.data) {
-          expect(JSON.stringify(axiosError.response.data)).toContain('Invalid credentials');
-        } else {
-          throw new Error("Missing response data");
-        }
-      } else {
-        throw getAxiosTestError(error);
-      }
-    }
+    userDataWithToken.csrfToken = csrfToken;
+    const response = await axiosTestRequest(axios.post('http://localhost:80/login', qs.stringify(userDataWithToken), {
+      validateStatus: () => true,
+    }));
+    expect(response.status).toBe(403);
+    expect(JSON.stringify(response.data)).toContain('Invalid credentials');
+    expect(response.data).not.toHaveProperty('version');
+    expect(response.headers['cache-control']).toBe('no-store');
   })
+
+  it('returns the package version with the JWT for valid credentials', async () => {
+    const csrf = await axiosTestRequest(axios.post('http://localhost:80/login/csrf', undefined, {
+      headers: { 'x-requested-with': 'XMLHttpRequest' },
+    }));
+    const response = await axiosTestRequest(axios.post('http://localhost:80/login', qs.stringify({
+      user: 'TEST', password: 'test', csrfToken: csrf.data,
+    })));
+    const packageJson = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8'));
+
+    expect(response.status).toBe(200);
+    expect(response.data).toEqual({ token: expect.any(String), version: packageJson.version });
+    expect(response.headers['cache-control']).toBe('no-store');
+  }, 15000)
 })

@@ -24,18 +24,18 @@ describe('Subinfo', () => {
   it('only shows the stored version while logged in, even without entries', () => {
     const { container, rerender } = render(<Subinfo entries={[]} isLoggedIn={false} fetchTimes={noFetchTimes} />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('.subinfo-content')).toBeEmptyDOMElement();
     rerender(<Subinfo entries={[]} isLoggedIn fetchTimes={noFetchTimes} />);
     expect(screen.getByText('v1.2.3-test')).toHaveClass('version');
     rerender(<Subinfo entries={[]} isLoggedIn={false} fetchTimes={noFetchTimes} />);
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('.subinfo-content')).toBeEmptyDOMElement();
   });
 
   it('omits the version when an existing session has none stored', () => {
     localStorage.removeItem('version');
     const { container } = render(<Subinfo entries={[]} isLoggedIn fetchTimes={noFetchTimes} />);
 
-    expect(container).toBeEmptyDOMElement();
+    expect(container.querySelector('.subinfo-content')).toBeEmptyDOMElement();
   });
 
   it('renders only the latest entry, preserving element order and info classes', () => {
