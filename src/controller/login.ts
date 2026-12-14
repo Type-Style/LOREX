@@ -4,11 +4,33 @@ import { crypt, compare } from '@src/scripts/crypt';
 import { loginSlowDown, loginLimiter, baseSlowDown, baseRateLimiter } from '@src/middleware/limit';
 import { createJWT, createCSRF, validateCSRF } from '@src/scripts/token';
 import logger from "@src/scripts/logger";
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 
 const router = express.Router();
+
+function readApplicationVersion(): string {
+  const failures: string[] = [];
+  // FTP deploys the contents of dist directly into the application directory.
+  for (const relativePath of ['../package.json', '../../package.json']) {
+    const packagePath = join(__dirname, relativePath);
+    if (!existsSync(packagePath)) {
+      failures.push(`${packagePath}: File missing or inaccessible`);
+      continue;
+    }
+
+    try {
+      const version = JSON.parse(readFileSync(packagePath, 'utf8'))?.version;
+      if (typeof version === 'string' && version.trim()) { return version; }
+      failures.push(`${packagePath}: Missing or invalid version`);
+    } catch (error) {
+      failures.push(`${packagePath}: ${error}`);
+    }
+  }
+
+  throw new Error(`Failed to read application version: ${failures.join('; ')}`);
+}
 
 router.post("/csrf", baseSlowDown, baseRateLimiter, async function csrf(req: Request, res: Response, next: NextFunction) {
   loginLimiter(req, res, () => {
@@ -56,11 +78,9 @@ router.post("/", loginSlowDown, async function postLogin(req: Request, res: Resp
       const token = createJWT(req, res);
       let version: string | null = null;
       try {
-        const packageJson = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8'));
-        if (typeof packageJson.version !== 'string' || !packageJson.version) { throw new Error('Missing version'); }
-        version = packageJson.version;
-      } catch {
-        logger.error('Failed to read application version');
+        version = readApplicationVersion();
+      } catch (error) {
+        logger.error(error instanceof Error ? error.message : String(error));
       }
       res.json({ token, version });
     } else {
