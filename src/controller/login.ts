@@ -4,6 +4,8 @@ import { crypt, compare } from '@src/scripts/crypt';
 import { loginSlowDown, loginLimiter, baseSlowDown, baseRateLimiter } from '@src/middleware/limit';
 import { createJWT, createCSRF, validateCSRF } from '@src/scripts/token';
 import logger from "@src/scripts/logger";
+import { readFileSync } from 'fs';
+import { join } from 'path';
 
 
 const router = express.Router();
@@ -52,7 +54,15 @@ router.post("/", loginSlowDown, async function postLogin(req: Request, res: Resp
 
     if (validLogin) {
       const token = createJWT(req, res);
-      res.json({ "token": token });
+      let version: string | null = null;
+      try {
+        const packageJson = JSON.parse(readFileSync(join(__dirname, '../../package.json'), 'utf8'));
+        if (typeof packageJson.version !== 'string' || !packageJson.version) { throw new Error('Missing version'); }
+        version = packageJson.version;
+      } catch {
+        logger.error('Failed to read application version');
+      }
+      res.json({ token, version });
     } else {
       if (!userFound) {
         await crypt(password); // If no matching user is found, perform a dummy password comparison to prevent timing attacks

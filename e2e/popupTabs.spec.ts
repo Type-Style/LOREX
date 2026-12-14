@@ -87,6 +87,7 @@ test('a non-info deep link and a selected tab survive browser reload', async ({ 
 	await expect(page).toHaveURL(url => url.searchParams.get('popup') === String(entry.index) && url.searchParams.get('tab') === 'distance');
 	// This helper switches to info, so verify restored tab/content before checking identity.
 	await expectPopupEntry(page, entry);
+	await expect(popup.locator('dt').filter({ hasText: /^Battery$/ })).toHaveCount(0);
 });
 
 // TODO: cover keyboard tab navigation and focus restoration after closing a popup.
@@ -94,8 +95,10 @@ test('all popup tabs show exact real-entry values and aligned rows, including ze
 	await uiLogin(page);
 	const eta = Date.now() + 1800000;
 	const entries = await seedKnownEntries(page, request, [
-		{ altitude: 100 }, { altitude: 110, speed: 7, eta, eda: 12345 }, { lon: 8.012, altitude: 110, speed: 0, eta: 0, eda: 0 },
+		{ altitude: 100 }, { altitude: 110, speed: 7, eta, eda: 12345, batproc: 75 }, { lon: 8.012, altitude: 110, speed: 0, eta: 0, eda: 0, batproc: 0 },
 	]);
+	expect(entries[1].batproc).toBe(75);
+	expect(entries[2].batproc).toBe(0);
 	expect(entries.every(entry => !entry.ignore)).toBe(true);
 	expect(entries[1].distance.horizontal).toBeGreaterThan(0);
 	expect(entries[2].distance).toMatchObject({ horizontal: 0, vertical: 0, total: 0 });
@@ -108,7 +111,7 @@ test('all popup tabs show exact real-entry values and aligned rows, including ze
 		const info: Row[] = [
 			['Lat / Lon', `${entry.lat.toFixed(4)} / ${entry.lon.toFixed(4)}`, entry.address || undefined],
 			['Height', `${entry.altitude.toFixed(1)} m`], ['Precision', `${entry.hdop} good`],
-			['User', entry.user], ['index', String(entry.index)], ['ignore', 'ResetBeforeSelfAfter'],
+			['User', entry.user], ['index', String(entry.index)], ['Battery', `${entry.batproc} %`], ['ignore', 'ResetBeforeSelfAfter'],
 		];
 		await expectRows(await selectTab(page, 'info', entry), info);
 

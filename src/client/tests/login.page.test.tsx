@@ -36,6 +36,7 @@ function LoginPage({ initialUserInfo = false }: { initialUserInfo?: false | { us
 describe('Login page (E2E against the real dev server)', () => {
 	afterEach(() => {
 		localStorage.removeItem('jwt');
+		localStorage.removeItem('version');
 	});
 
 	it('validates fields on blur and only enables submit once the form is valid', async () => {
@@ -87,12 +88,13 @@ describe('Login page (E2E against the real dev server)', () => {
 		expect(await screen.findByText(/Invalid credentials/, {}, { timeout: 20000 })).toBeInTheDocument(); // waiting for encryption
 		expect(screen.getByText('403')).toBeInTheDocument();
 		expect(localStorage.getItem('jwt')).toBeNull();
+		expect(localStorage.getItem('version')).toBeNull();
 		expect(screen.getByTestId('isLoggedIn')).toHaveTextContent('false');
 
 		await waitFor(() => expect(submit).toBeEnabled()); // loading reset, retry possible
 	});
 
-	it('logs in with the dev TEST user, stores the JWT and redirects to /', async () => {
+	it('logs in with the dev TEST user, stores the JWT and version, and redirects to /', async () => {
 		const user = userEvent.setup();
 		render(<LoginPage />);
 
@@ -107,6 +109,7 @@ describe('Login page (E2E against the real dev server)', () => {
 		expect(segments).toHaveLength(3);
 		// the app's own parser reads the stored token, no need to hand-roll decoding
 		expect(convertJwt()).toMatchObject({ user: TEST_USER });
+		expect(localStorage.getItem('version')).toMatch(/^\d+\.\d+\.\d+/);
 
 		expect(screen.getByTestId('isLoggedIn')).toHaveTextContent('true');
 

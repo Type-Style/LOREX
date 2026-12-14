@@ -13,13 +13,6 @@ import { getPath, updateWithPathData } from "@src/scripts/getPath";
 import { getMaxSpeedSeverity } from "@src/scripts/maxSpeed";
 
 /*
-  This variable is used for race conditions
-  It contains the timestamp when the file was last written to.
-  In case another request is faster than the previous one, the slower one will be ignored.
-*/
-let lastWrittenToFile = 0;
-
-/*
   getSpeed() returns a brand new ISpeed object with no maxSpeed field.
   Whenever recalculate() reassigns e.speed via getSpeed(...), this restores
   the severity (recomputed against the entry's possibly-changed speed/neighbor)
@@ -128,12 +121,11 @@ export const entry = {
     const fileObj: File.Obj = file.getFile(res, next, "write");
     if (!fileObj.content) { return createError(res, 500, "File does not exist: " + fileObj.path, next); }
 
-    fileObj.content = await file.readAsJson(res, fileObj.path, next);
+    const initialModificationDate = file.getModificationDate(fileObj.path);
+    fileObj.content = file.readAsJson(res, fileObj.path, next);
 
     if (!fileObj.content?.entries) { return createError(res, 500, "File Content unavailable: " + fileObj.path, next); }
     /* </guards> */
-
-    lastWrittenToFile = file.getModificationDate(fileObj.path);;
 
     const entries = fileObj.content.entries;
     const lastEntry = fileObj.content.entries.at(-1);
@@ -150,6 +142,7 @@ export const entry = {
     entry.ignore = false;
     entry.eta = req.query.eta ? Number(req.query.eta) : undefined
     entry.eda = req.query.eda ? Number(req.query.eda) : undefined;
+    entry.batproc = req.query.batproc ? Number(req.query.batproc) : undefined;
 
     if (lastEntry && previousEntry) {
       entry.time = getTime(Number(req.query.timestamp), lastEntry); // time data is needed for ignore calculation
@@ -193,6 +186,7 @@ export const entry = {
       entry.speed = getSpeed(Number(req.query.speed))
     }
 
+    // Another request can save while these lookups are pending.
     const [addressData, pathData] = await Promise.all([
       getAddressData(entry.lat, entry.lon),
       previousEntry ? getPath(previousEntry, entry) : Promise.resolve(null)
@@ -220,8 +214,8 @@ export const entry = {
       }
     }
 
-    // write to file only if timestamp has of file has not changed since request was incoming
-    if (lastWrittenToFile == file.getModificationDate(fileObj.path)) {
+    // Skip this write if the file changed since this request started reading it.
+    if (initialModificationDate === file.getModificationDate(fileObj.path)) {
       file.write(res, fileObj, next);
     } else {
       logger.error(`⏰ File modified while request was incoming, index: ${entry.index} ${fileObj.path}`);
@@ -239,6 +233,7 @@ export const entry = {
     query('heading').custom(checkNumber(0, 360, "integer")),
     query('eta').optional().custom((value) => checkTime(value, { allowZero: true })),
     query('eda').optional().custom(checkNumber(0, 10000000)),
+    query('batproc').optional().custom(checkNumber(0, 100)),
     query("key").custom(checkKey),
     checkExact()
     // INFO: if message or any string gets added remember to escape

@@ -46,6 +46,9 @@ namespace Models {
 		*/
 		altitude: number,
 
+		/** Battery level in percent. */
+		batproc?: number,
+
 		/**
 		* Direction in degrees between two coordinate pairs: 0°-360°
 		*/

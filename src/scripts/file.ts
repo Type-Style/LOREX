@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import { promisify } from 'util';
 import { create as createError } from '@src/middleware/error';
 import { NextFunction, Response } from 'express';
 import logger from '@src/scripts/logger';
@@ -40,10 +39,9 @@ export const getFile = (res: Response, next: NextFunction, method: File.method):
 };
 
 
-const readFileAsync = promisify(fs.readFile);
-
-export async function readAsJson(res: Response, filePath: string, next: NextFunction): Promise<Models.IEntries | undefined> {
-	const data = await readFileAsync(filePath, 'utf-8');
+export function readAsJson(res: Response, filePath: string, next: NextFunction): Models.IEntries | undefined {
+	// Keep reads and writes synchronous so they cannot overlap in this process.
+	const data = fs.readFileSync(filePath, 'utf-8');
 
 	try {
 		const content: Models.IEntries = JSON.parse(data);

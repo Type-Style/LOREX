@@ -145,6 +145,23 @@
 				}
 			}
 
+			.subinfo-content {
+				display: grid;
+				grid-template-columns: minmax(0, 1fr) auto;
+				align-items: center;
+
+				&:empty {
+					display: none;
+				}
+			}
+
+			.version {
+				grid-column: 2;
+				margin-left: 1em;
+				font-size: 0.7em;
+				white-space: nowrap;
+			}
+
 			.info {
 				display: inline-block;
 				padding-inline: 1em;
