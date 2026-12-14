@@ -122,7 +122,7 @@ export const entry = {
     if (!fileObj.content) { return createError(res, 500, "File does not exist: " + fileObj.path, next); }
 
     const initialModificationDate = file.getModificationDate(fileObj.path);
-    fileObj.content = await file.readAsJson(res, fileObj.path, next);
+    fileObj.content = file.readAsJson(res, fileObj.path, next);
 
     if (!fileObj.content?.entries) { return createError(res, 500, "File Content unavailable: " + fileObj.path, next); }
     /* </guards> */
@@ -186,6 +186,7 @@ export const entry = {
       entry.speed = getSpeed(Number(req.query.speed))
     }
 
+    // Another request can save while these lookups are pending.
     const [addressData, pathData] = await Promise.all([
       getAddressData(entry.lat, entry.lon),
       previousEntry ? getPath(previousEntry, entry) : Promise.resolve(null)
