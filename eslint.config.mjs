@@ -2,8 +2,6 @@ import eslint from '@eslint/js';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
-// The enabled React and import rules work on ESLint 10. Remove their peer
-// overrides in package.json once upstream releases declare ESLint 10 support.
 import react from 'eslint-plugin-react';
 import importPlugin from 'eslint-plugin-import';
 import ts from '@typescript-eslint/eslint-plugin';
