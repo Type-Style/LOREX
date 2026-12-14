@@ -13,7 +13,7 @@ router.get('/',
   [query('index').isInt().withMessage("not an integer")
     .isLength({ max: 3 }).withMessage("not in range")
     .toInt()],
-  async function getRead(req: Request, res: Response, next: NextFunction) {
+  function getRead(req: Request, res: Response, next: NextFunction) {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return createError(res, 400, JSON.stringify({ errors: errors.array() }), next)
@@ -23,7 +23,7 @@ router.get('/',
     // no content and no file found show empty data and exit 
     if (fileObj.content == false) { res.json(JSON.parse('{"entries": []}')); return }
 
-    fileObj.content = await file.readAsJson(res, fileObj.path, next)
+    fileObj.content = file.readAsJson(res, fileObj.path, next);
     if (!fileObj.content || !Array.isArray(fileObj.content.entries)) {
       return createError(res, undefined, `File corrupt: ${fileObj.path}`, next);
     }
@@ -44,7 +44,7 @@ router.get('/ignore',
     query('index').isInt({ min: 0, max: 999 }).withMessage("index must be an integer between 0 and 999").toInt(),
     query('direction').optional().isIn(["before", "after"]).withMessage("direction must be 'before' or 'after'"),
   ],
-  async function getIgnore(req: Request, res: Response, next: NextFunction) {
+  function getIgnore(req: Request, res: Response, next: NextFunction) {
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
       return createError(res, 400, JSON.stringify({ errors: errors.array() }), next);
@@ -53,7 +53,7 @@ router.get('/ignore',
     const fileObj: File.Obj = file.getFile(res, next, "read");
     if (fileObj.content == false) { res.json({ entries: [] }); return; }
 
-    fileObj.content = await file.readAsJson(res, fileObj.path, next);
+    fileObj.content = file.readAsJson(res, fileObj.path, next);
     if (!fileObj.content || !Array.isArray(fileObj.content.entries)) {
       return createError(res, undefined, `File corrupt: ${fileObj.path}`, next);
     }
