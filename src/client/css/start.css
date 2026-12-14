@@ -102,7 +102,7 @@
 
 		&.images {
 			grid-column: 2;
-			grid-row: 3 / span 2;
+			grid-row: 3 / span 3;
 
 			display: grid;
 			overflow: auto;
@@ -153,10 +153,6 @@
 				&:empty {
 					display: none;
 				}
-			}
-
-			.subinfo-details {
-				overflow-wrap: anywhere;
 			}
 
 			.version {

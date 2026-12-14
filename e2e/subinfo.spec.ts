@@ -47,6 +47,7 @@ test('subinfo shows actual latest GPS, available address and deterministic age/f
 			centerDifference: (details.top + details.height / 2) - (version.top + version.height / 2),
 			mapBottom: map.bottom,
 			barTop: bar.top,
+			barBottom: bar.bottom,
 			barRight: bar.right,
 			startRight: start.getBoundingClientRect().right,
 			imagesVisible: getComputedStyle(images).display !== 'none',
@@ -59,7 +60,8 @@ test('subinfo shows actual latest GPS, available address and deterministic age/f
 	expect(layout.barTop).toBeCloseTo(layout.mapBottom, 0);
 	if (layout.imagesVisible) {
 		expect(layout.barRight).toBeCloseTo(layout.imagesLeft, 0);
-		expect(layout.imagesBottom).toBeCloseTo(layout.barTop, 0);
+		expect(layout.imagesBottom).toBeCloseTo(layout.barBottom, 0);
+		expect(layout.imagesBottom).toBeGreaterThan(layout.barTop);
 	} else {
 		expect(layout.barRight).toBeCloseTo(layout.startRight, 0);
 	}
