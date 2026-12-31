@@ -1,28 +1,23 @@
-import { useMemo } from "react";
+import { useEffect } from "react";
+import { useMap } from "react-leaflet";
 
-// Used to recenter the map to new coordinates
 export const MapHideSmallCluster = () => {
-	useMemo(() => {
-		const observer = new MutationObserver(() => {
-			const clusters = document.querySelectorAll(".marker-cluster");
-			if (clusters?.length) {
-				clusters.forEach(cluster => {
-					const span = cluster.querySelector("span");
-					if (span) {
-						if (parseInt(span.innerText) == 2) {
-							cluster.classList.add("hide");
-						}
-					}
-				});
-			}
-		});
-		const config = {
-			childList: true,
-			subtree: true
+	const map = useMap();
+
+	useEffect(() => {
+		const container = map.getContainer();
+		const updateClusters = () => {
+			container.querySelectorAll(".marker-cluster").forEach(cluster => {
+				const count = cluster.querySelector("span")?.textContent?.trim();
+				cluster.classList.toggle("hide", count === "2");
+			});
 		};
-		const mapContainer = document.querySelector(".mapContainer");
-		observer.observe(mapContainer!, config);
-	}, []);
-	
-	return null
+
+		updateClusters();
+		const observer = new MutationObserver(updateClusters);
+		observer.observe(container, { childList: true, characterData: true, subtree: true });
+		return () => observer.disconnect();
+	}, [map]);
+
+	return null;
 };
