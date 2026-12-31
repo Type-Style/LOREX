@@ -34,6 +34,16 @@ describe('MapRecenter', () => {
 		expect(map.getCenter()).toMatchObject({ lat: 45, lng: 9 });
 		expect(map.getZoom()).toBe(6);
 
+		rerender(<MapRecenter lat={50} lon={9} fly />);
+		expect(map.getCenter()).toMatchObject({ lat: 50, lng: 9 });
+		expect(map.getZoom()).toBe(6);
+
+		rerender(<MapRecenter lat={50} lon={9} zoom={12} fly={false} />);
+		expect(map.getZoom()).toBe(12);
+
+		rerender(<MapRecenter lat={50} lon={8} zoom={12} fly={false} />);
+		expect(map.getCenter()).toMatchObject({ lat: 50, lng: 8 });
+
 		rerender(<MapRecenter lat={50} lon={8} zoom={0} fly={false} />);
 		expect(map.getCenter()).toMatchObject({ lat: 50, lng: 8 });
 		expect(map.getZoom()).toBe(0);
