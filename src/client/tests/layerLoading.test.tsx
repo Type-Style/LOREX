@@ -112,6 +112,22 @@ it('ignores an old 403 when the user changes while still logged in', async () =>
 	expect(paths()).toEqual([map, map, traffic, traffic]);
 });
 
+it('keeps both layers visible when the previous login finishes last', async () => {
+	const { paths, request } = await renderApp();
+	await signInAgain();
+
+	// Finish the current pair first, then let the previous pair arrive.
+	for (const index of [1, 0]) {
+		await act(async () => {
+			request(map, index).succeed();
+			request(traffic, index).succeed();
+		});
+		expect(screen.getByText(/Mapbox/)).toBeVisible();
+		expect(screen.getByText('Traffic Flow')).toBeVisible();
+		expect(paths()).toEqual([map, map, traffic, traffic]);
+	}
+});
+
 it('requests a fresh pair when the previous user already had both layers', async () => {
 	const { paths, request } = await renderApp();
 	await act(async () => {
