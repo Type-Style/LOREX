@@ -40,6 +40,7 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	axios.defaults.adapter = originalAdapter;
+	window.history.replaceState({}, '', '/');
 	localStorage.removeItem('jwt');
 	vi.useRealTimers();
 });
@@ -89,12 +90,15 @@ describe('Start entry polling', () => {
 		expect(screen.getByText('C')).toBeInTheDocument();
 	});
 
-	it('refreshes the overlapping entry, then clears the list on an empty full read after local midnight', async () => {
+	it('refreshes the overlapping entry and keeps the table expandable across an empty midnight refresh', async () => {
 		vi.setSystemTime(new Date(2026, 0, 15, 23, 58, 30));
 		const a = makeEntry({ index: 0, address: 'A', distance: { horizontal: 1250, vertical: 0, total: 1250 } });
 		const b = makeEntry({ index: 1, address: 'B' });
-		start();
+		const { container } = start();
 		await reply(reads[0], [a, b]);
+		fireEvent.click(container.querySelector('.status .expand')!);
+		expect(container.querySelector('.start')).toHaveClass('collapseStatus');
+		expect(container.querySelector('.status .wrapper')).toHaveClass('collapse');
 
 		advance();
 		expect(reads[1].index).toBe('1');
@@ -108,6 +112,38 @@ describe('Start entry polling', () => {
 		await reply(reads[2], []);
 		expect(screen.queryByText('C')).not.toBeInTheDocument();
 		expect(screen.getByText('No Data to be displayed')).toBeInTheDocument();
+
+		advance();
+		await reply(reads[3], [makeEntry({ index: 0, address: 'Today' })]);
+		expect(counts()).toHaveTextContent('1(0)');
+		expect.soft(container.querySelector('.status .wrapper')).toHaveClass('collapse');
+		fireEvent.click(container.querySelector('.status .expand')!);
+		expect(container.querySelector('.start')).not.toHaveClass('collapseStatus');
+		expect(container.querySelector('.status .wrapper')).not.toHaveClass('collapse');
+	});
+
+	it.each(['incremental', 'full'])('keeps a popup Reset when an earlier %s poll returns', async kind => {
+		const a = makeEntry({ index: 0, address: 'A' });
+		advance(1_000);
+		const b = makeEntry({ index: 1, address: 'B' });
+		// Let the marker age past automatic popup opening before clicking it.
+		vi.setSystemTime(new Date(2026, 0, kind === 'full' ? 16 : 15, 12, 2));
+		const user = { user: 'Test', exp: Math.floor(Date.now() / 1000) + 3600 };
+		const { container } = render(<StatefulContext initialLoggedIn initialUserInfo={user}><Start /></StatefulContext>);
+		await reply(reads[0], [a, b]);
+		advance();
+		expect(reads[1].index).toBe(kind === 'full' ? '0' : '1');
+
+		fireEvent.click(container.querySelector('.mapContainer .icon.end')!);
+		fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+		const c = makeEntry({ index: 2, address: 'C' });
+		await reply(reads[2], [a, b, c]);
+		expect(counts()).toHaveTextContent('3(0)');
+
+		await reply(reads[1], kind === 'full' ? [a, b] : [{ ...b, ignore: true }, c]);
+		expect(counts()).toHaveTextContent('3(0)');
+		advance();
+		expect(reads[3].index).toBe('2');
 	});
 
 	it('starts the 55,000 ms progress and retry window when a slow read settles', async () => {

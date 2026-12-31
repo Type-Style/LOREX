@@ -1,4 +1,4 @@
-import React, { useState, useContext, useRef, useEffectEvent, Suspense, useEffect, lazy } from 'react'
+import React, { useState, useContext, useEffectEvent, Suspense, useEffect, lazy } from 'react'
 import { Context, ActionContext } from "../context";
 import HighlightOffIcon from '@mui/icons-material/HighlightOff';
 import CheckIcon from '@mui/icons-material/Check';
@@ -32,8 +32,7 @@ export const getIndex = (entries: Array<Models.IEntry>): number => {
 }
 
 function Start() {
-  const statusRef = useRef<{ collapseTable: () => void } | null>(null);
-  const [collapseStatus, setcollapseStatus] = useState(false);
+  const [collapseStatus, setCollapseStatus] = useState(false);
 
   const [contextObj] = useContext(Context);
   const [messageObj, setMessageObj] = useState<Omit<client.entryData, 'fetchTimeData'>>({ isError: false, status: 200, message: "" });
@@ -47,7 +46,13 @@ function Start() {
     ? { isError: true, status: 403, message: contextObj.userInfo ? "Login expired" : "No valid login" }
     : messageObj;
 
-  const { fetchData } = useGetData(() => getIndex(entries), fetchIntervalMs, setEntries);
+  const { fetchData } = useGetData(() => getIndex(entries), fetchIntervalMs, update => {
+    setEntries(current => {
+      // Reset or Ignore may have replaced the list while this poll was pending.
+      if (current !== entries) { return current; }
+      return typeof update === 'function' ? update(current) : update;
+    });
+  });
   const readEntries = useEffectEvent(fetchData);
 
   useEffect(() => {
@@ -80,11 +85,6 @@ function Start() {
     contextObj.setLogin(false);
     localStorage.clear();
   };
-
-  const expandClick = () => {
-    statusRef.current?.collapseTable();
-    setcollapseStatus(prev => !prev);   // update grid layout
-  }
 
   return (
     <ActionContext value={[actionContext]}>
@@ -119,8 +119,8 @@ function Start() {
         {contextObj.isLoggedIn && entries.length > 0 ? (
           <div className={`grid-item status ${entries.length ? "cut-after" : 'emptyData'}`}>
             <Suspense fallback={<div className="loading"><CircularProgress color="inherit" /></div>}>
-              <ExpandIcon className="expand" onClick={() => expandClick()} />
-              <Status entries={entries} ref={statusRef} />
+              <ExpandIcon className="expand" onClick={() => setCollapseStatus(prev => !prev)} />
+              <Status entries={entries} collapse={collapseStatus} />
             </Suspense>
           </div>
         ) : (

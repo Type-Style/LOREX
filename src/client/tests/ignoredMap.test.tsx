@@ -12,7 +12,7 @@ function MapWithStatus({ initialEntries }: { initialEntries: Models.IEntry[] }) 
 	const [showIgnored, setShowIgnored] = useState(false);
 	return (
 		<ActionContext value={[{ entries, setEntries, showIgnored, setShowIgnored }]}>
-			<Status entries={entries} ref={null} />
+			<Status entries={entries} collapse={false} />
 			<Map entries={entries} />
 		</ActionContext>
 	);
