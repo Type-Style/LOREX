@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { describe, expect, it } from 'vitest';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Message } from '../components/Message';
 import ModeSwitcher from '../components/ModeSwitcher';
@@ -200,16 +200,16 @@ const statusWithPauseAndIgnoredEntry = {
 
 describe('Status', () => {
 	it('renders nothing without entries', () => {
-		const empty = render(<Status entries={[]} ref={React.createRef()} />);
+		const empty = render(<Status entries={[]} collapse={false} />);
 		expect(empty.container).toBeEmptyDOMElement();
 
-		const missing = render(<Status entries={undefined} ref={React.createRef()} />);
+		const missing = render(<Status entries={undefined} collapse={false} />);
 		expect(missing.container).toBeEmptyDOMElement();
 	});
 
 	it('computes means, max speed, vertical and distance without pauses', () => {
 		const { entries, expected } = statusWithoutPauses;
-		render(<Status entries={entries} ref={React.createRef()} />);
+		render(<Status entries={entries} collapse={false} />);
 
 		const dataRow = screen.getByText('data').closest('tr');
 		expect(dataRow?.textContent).toContain(expected.data);
@@ -230,7 +230,7 @@ describe('Status', () => {
 
 	it('splits speed and distance into with/without pause and counts ignored entries', () => {
 		const { entries, expected } = statusWithPauseAndIgnoredEntry;
-		render(<Status entries={entries} ref={React.createRef()} />);
+		render(<Status entries={entries} collapse={false} />);
 
 		const dataRow = screen.getByText('data').closest('tr');
 		expect(dataRow?.textContent).toContain(expected.data);
@@ -251,15 +251,15 @@ describe('Status', () => {
 		expect(screen.getByText('ETA').nextElementSibling).toHaveTextContent(expected.eta);
 	});
 
-	it('collapses via the imperative ref handle', () => {
-		const ref = React.createRef<{ collapseTable: () => void }>();
-		const { container } = render(<Status entries={statusWithoutPauses.entries} ref={ref} />);
+	it('collapses and expands with the page layout', () => {
+		const { entries } = statusWithoutPauses;
+		const { container, rerender } = render(<Status entries={entries} collapse={false} />);
+		expect(container.querySelector('.wrapper')).not.toHaveClass('collapse');
 
-		const wrapper = container.querySelector('.wrapper');
-		expect(wrapper?.className).not.toContain('collapse');
-
-		act(() => ref.current?.collapseTable());
-		expect(container.querySelector('.wrapper')?.className).toContain('collapse');
+		rerender(<Status entries={entries} collapse />);
+		expect(container.querySelector('.wrapper')).toHaveClass('collapse');
+		rerender(<Status entries={entries} collapse={false} />);
+		expect(container.querySelector('.wrapper')).not.toHaveClass('collapse');
 	});
 });
 
@@ -270,7 +270,7 @@ function StatusWithToggle({ entries }: { entries: Models.IEntry[] }) {
 
 	return (
 		<ActionContext value={[actionContext]}>
-			<Status entries={entries} ref={React.createRef()} />
+			<Status entries={entries} collapse={false} />
 		</ActionContext>
 	);
 }
@@ -317,7 +317,7 @@ describe('Status ignored toggle', () => {
 
 	it('does not crash when rendered without an action context', async () => {
 		const user = userEvent.setup();
-		render(<Status entries={statusWithPauseAndIgnoredEntry.entries} ref={React.createRef()} />);
+		render(<Status entries={statusWithPauseAndIgnoredEntry.entries} collapse={false} />);
 
 		const dataRow = screen.getByText('data').closest('tr')!;
 		await user.click(screen.getByRole('button', { name: 'Show ignored entries on the map' }));

@@ -1,4 +1,4 @@
-import React, { useContext, useImperativeHandle, useState } from 'react'
+import React, { useContext } from 'react'
 import { ActionContext } from "../context";
 import { getMaxSpeed } from "../scripts/maxSpeed";
 import "../css/status.css";
@@ -105,18 +105,13 @@ function getStatusData(entries: Models.IEntry[]) {
 	}
 }
 
-function Status({ entries, ref }: { entries: Models.IEntry[] | undefined, ref: React.Ref<{ collapseTable: () => void }> }) {
-	const [collapse, setCollapse] = useState(false);
+function Status({ entries, collapse }: { entries: Models.IEntry[] | undefined, collapse: boolean }) {
 	const [actionObj] = useContext(ActionContext);
 	const showIgnored = actionObj?.showIgnored ?? false;
-	function collapseTable() {
-		setCollapse((prev) => !prev);
-	}
 	function toggleIgnored() {
 		actionObj?.setShowIgnored?.((prev) => !prev);
 	}
 
-	useImperativeHandle(ref, () => ({ collapseTable }));
 	if (!entries?.length) { return; }
 	const statusData = getStatusData(entries);
 
