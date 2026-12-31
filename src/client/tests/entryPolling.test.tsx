@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToString } from 'react-dom/server';
-import axios, { AxiosRequestConfig } from 'axios';
+import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Start from '../pages/Start';
@@ -21,14 +21,20 @@ beforeEach(() => {
 	vi.setSystemTime(new Date(2026, 0, 15, 12));
 	localStorage.setItem('jwt', 'test');
 	reads = [];
-	axios.defaults.adapter = config => new Promise((resolve, reject) => {
-		reads.push({
-			index: new URL(config.url!, location.href).searchParams.get('index'),
-			signal: config.signal,
-			reply: entries => resolve({ config, data: { entries }, status: 200, statusText: 'OK', headers: {} }),
-			fail: reject,
-		});
-	});
+	axios.defaults.adapter = config => {
+		let timer: ReturnType<typeof setTimeout>;
+		return new Promise<AxiosResponse>((resolve, reject) => {
+			if (config.timeout) {
+				timer = setTimeout(() => reject(new AxiosError('Read timed out', 'ECONNABORTED')), config.timeout);
+			}
+			reads.push({
+				index: new URL(config.url!, location.href).searchParams.get('index'),
+				signal: config.signal,
+				reply: entries => resolve({ config, data: { entries }, status: 200, statusText: 'OK', headers: {} }),
+				fail: reject,
+			});
+		}).finally(() => clearTimeout(timer));
+	};
 });
 
 afterEach(() => {
@@ -116,11 +122,28 @@ describe('Start entry polling', () => {
 		expect(reads).toHaveLength(2);
 	});
 
-	it('discards a late success after logout', async () => {
+	it('retries a stalled read 55,000 ms after its 90,000 ms timeout', async () => {
 		start();
+		await act(async () => { vi.advanceTimersByTime(89_999); });
+		expect(screen.queryByText('Read timed out')).not.toBeInTheDocument();
+		await act(async () => { vi.advanceTimersByTime(1); });
+		expect(screen.queryByText('Read timed out')).toBeInTheDocument();
+		advance(54_999);
+		expect(reads).toHaveLength(1);
+		advance(1);
+		await reply(reads[1], [makeEntry({ address: 'Recovered' })]);
+		expect(screen.getByText('Recovered')).toBeInTheDocument();
+		expect(screen.queryByText('Read timed out')).not.toBeInTheDocument();
+	});
+
+	it('distinguishes manual logout from expiry and discards a late success', async () => {
+		const user = { user: 'Test', exp: Math.floor(Date.now() / 1000) + 3600 };
+		render(<StatefulContext initialLoggedIn initialUserInfo={user}><Start /></StatefulContext>);
+		expect(screen.getByText('Welcome back')).toBeInTheDocument();
 		fireEvent.click(screen.getByText('Logged In'));
 		await reply(reads[0], [makeEntry({ address: 'Late entry' })]);
 		expect(screen.queryByText('Late entry')).not.toBeInTheDocument();
+		expect(screen.queryByText('Login expired')).not.toBeInTheDocument();
 		expect(screen.getByText('No valid login')).toBeInTheDocument();
 		expect(reads[0].signal?.aborted).toBe(true);
 	});

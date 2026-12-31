@@ -19,6 +19,7 @@ export const useGetData = (index: number | (() => number), fetchIntervalMs: numb
 			const response = await axios<Models.IEntries>({
 				method: 'get',
 				url: "/read?index=" + Math.max(cursor - 1, 0) + "&noCache=" + Date.now(),
+				timeout: 90_000,
 				signal,
 				headers: {
 					'Authorization': `Bearer ${token}`

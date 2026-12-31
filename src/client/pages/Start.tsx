@@ -75,6 +75,12 @@ function Start() {
     };
   }, [contextObj.isLoggedIn]);
 
+  const logOut = () => {
+    setMessageObj({ isError: true, status: 403, message: "No valid login" });
+    contextObj.setLogin(false);
+    localStorage.clear();
+  };
+
   const expandClick = () => {
     statusRef.current?.collapseTable();
     setcollapseStatus(prev => !prev);   // update grid layout
@@ -90,7 +96,7 @@ function Start() {
             className={`loginButton ${contextObj.isLoggedIn ? "loginButton--loggedIn" : ''} cut`}
             variant="contained"
             href={contextObj.isLoggedIn ? undefined : "/login"}
-            onClick={contextObj.isLoggedIn ? () => { contextObj.setLogin(false); localStorage.clear(); } : undefined}
+            onClick={contextObj.isLoggedIn ? logOut : undefined}
             endIcon={contextObj.isLoggedIn ? <CheckIcon /> : null}
             startIcon={contextObj.isLoggedIn ? null : <HighlightOffIcon />}
             color={contextObj.isLoggedIn ? "success" : "error"}
