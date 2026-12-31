@@ -14,6 +14,7 @@ function point(index: number, lon: number, time: number) {
 
 const older = point(0, 8, now - 120_000);
 const fresh = point(1, 8.01, now);
+const next = point(2, 8.02, now + 400);
 
 function map(entries: Models.IEntry[] = [older, fresh]) {
 	return (
@@ -62,8 +63,38 @@ describe('map popup selection', () => {
 		expectPopup('0', '50.0000 / 8.0000');
 	});
 
-	it('opens the fresh last marker without a link', async () => {
-		render(map());
+	it('follows new fresh markers after opening the last marker automatically', async () => {
+		const { container, rerender } = render(map());
+		await advance(400);
+		expectPopup('1', '50.0000 / 8.0100');
+
+		rerender(map([older, fresh, next]));
+		await advance(400);
+		expect(container.querySelector('[data-entry-index="1"]')).toBeInTheDocument();
+		expectPopup('2', '50.0000 / 8.0200');
+	});
+
+	it('keeps an explicit link to the last marker when a new point arrives', async () => {
+		window.history.replaceState({}, '', '/?popup=1');
+		const { rerender } = render(map());
+		await advance(400);
+		expectPopup('1', '50.0000 / 8.0100');
+
+		rerender(map([older, fresh, next]));
+		await advance(400);
+		expectPopup('1', '50.0000 / 8.0100');
+	});
+
+	it('keeps a manually reopened marker when a new point arrives', async () => {
+		const { container, rerender } = render(map());
+		await advance(400);
+		expectPopup('1', '50.0000 / 8.0100');
+		fireEvent.click(container.querySelector('.leaflet-popup-close-button')!);
+		expect(popupIndex()).toBeNull();
+		fireEvent.click(container.querySelector('[data-entry-index="1"]')!);
+		expectPopup('1', '50.0000 / 8.0100');
+
+		rerender(map([older, fresh, next]));
 		await advance(400);
 		expectPopup('1', '50.0000 / 8.0100');
 	});
@@ -75,6 +106,18 @@ describe('map popup selection', () => {
 		expectPopup('0', '50.0000 / 8.0000');
 		await advance(400);
 		expectPopup('0', '50.0000 / 8.0000');
+	});
+
+	it('stays closed after opening and closing a marker during the delay', async () => {
+		const { container } = render(map());
+		await advance(50);
+		fireEvent.click(container.querySelector('[data-entry-index="0"]')!);
+		expectPopup('0', '50.0000 / 8.0000');
+		fireEvent.click(container.querySelector('.leaflet-popup-close-button')!);
+		expect(popupIndex()).toBeNull();
+		await advance(400);
+		expect(popupIndex()).toBeNull();
+		expect(document.querySelector('.leaflet-popup-content')).toBeNull();
 	});
 
 	it('drops a pending auto-open when updated entries leave no fresh marker', async () => {

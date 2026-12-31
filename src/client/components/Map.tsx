@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Context, ActionContext } from "../context";
-import { LayersControl, MapContainer, TileLayer, useMap } from 'react-leaflet'
+import { LayersControl, MapContainer, TileLayer, useMapEvent } from 'react-leaflet'
 import MarkerClusterGroup from "react-leaflet-markercluster";
 import { MapRecenter } from "./MapCenter";
 import { LocationButton } from "./LocationButton";
@@ -28,7 +28,8 @@ function OpenMarkerPopup({ cleanEntries, markerRefs }: {
 	cleanEntries: Models.IEntry[];
 	markerRefs: React.RefObject<MarkersByIndex>;
 }) {
-	const map = useMap();
+	const automaticPopup = useRef<string | null>(null);
+	const map = useMapEvent("popupopen", () => { automaticPopup.current = null; });
 	const { getUrlParameterValue } = usePopup();
 
 	useEffect(() => {
@@ -43,8 +44,14 @@ function OpenMarkerPopup({ cleanEntries, markerRefs }: {
 		const timeout = setTimeout(() => {
 			stopWaiting();
 			if (readPopup() !== popup) { return; }
-			const target = linked && map.hasLayer(linked) ? linked : fallback;
-			if (target && !target.isPopupOpen()) { target.openPopup(); }
+			const visibleLink = linked && map.hasLayer(linked) ? linked : undefined;
+			const followLatest = !visibleLink || popup === automaticPopup.current;
+			const target = followLatest && fallback ? fallback : visibleLink;
+			if (target && !target.isPopupOpen()) {
+				target.openPopup();
+				// Leaflet fires popupopen synchronously. Only remember URLs we opened automatically.
+				if (followLatest) { automaticPopup.current = readPopup(); }
+			}
 		}, 150);
 
 		function stopWaiting() {
