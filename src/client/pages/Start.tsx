@@ -1,4 +1,4 @@
-import React, { useState, useContext, useRef, useCallback, Suspense, useEffect, lazy } from 'react'
+import React, { useState, useContext, useRef, useEffectEvent, Suspense, useEffect, lazy } from 'react'
 import { Context, ActionContext } from "../context";
 import HighlightOffIcon from '@mui/icons-material/HighlightOff';
 import CheckIcon from '@mui/icons-material/Check';
@@ -35,9 +35,6 @@ function Start() {
   const statusRef = useRef<{ collapseTable: () => void } | null>(null);
   const [collapseStatus, setcollapseStatus] = useState(false);
 
-  const [isFirstRender, setFirstRender] = useState<boolean>(true);
-  const intervalID = useRef<NodeJS.Timeout>(null);
-
   const [contextObj] = useContext(Context);
   const [messageObj, setMessageObj] = useState<Omit<client.entryData, 'fetchTimeData'>>({ isError: false, status: 200, message: "" });
   const [entries, setEntries] = useState<Array<Models.IEntry>>([]);
@@ -46,45 +43,37 @@ function Start() {
 
   const actionContext: client.ActionContext = { entries, setEntries, showIgnored, setShowIgnored };
 
-  const index = getIndex(entries);
+  const displayMessage = !contextObj.isLoggedIn && messageObj.status !== 401 && messageObj.status !== 403
+    ? { isError: true, status: 403, message: contextObj.userInfo ? "Login expired" : "No valid login" }
+    : messageObj;
 
-  const { fetchData } = useGetData(index, fetchIntervalMs, setEntries);
-  const getData = useCallback(async () => {
-    if (!contextObj.isLoggedIn) {
-      setMessageObj({ isError: true, status: 403, message: contextObj.userInfo ? "Login expired" : "No valid login" });
-      return; // no need to fetch if logged out
-    }
-
-    const { isError, status, message, fetchTimeData } = await fetchData();
-
-    setMessageObj({ isError, status, message });
-
-    if (fetchTimeData.last && fetchTimeData.next) {
-      setFetchTimes({ last: fetchTimeData.last, next: fetchTimeData.next });
-    }
-
-  }, [fetchData, contextObj.isLoggedIn, contextObj.userInfo]);
-
-  if (isFirstRender) {
-    setFirstRender(false)
-    getData();
-  }
+  const { fetchData } = useGetData(() => getIndex(entries), fetchIntervalMs, setEntries);
+  const readEntries = useEffectEvent(fetchData);
 
   useEffect(() => {
-    if (!intervalID.current) { // Setup Interval to fetch data
-      intervalID.current = setInterval(getData, fetchIntervalMs); // capture interval ID as return from setInterval
-    }
+    if (!contextObj.isLoggedIn) { return; }
 
-    if (messageObj.isError && intervalID.current && (messageObj.status == 403 || messageObj.status == 401)) { // clear interval when logged out
-      clearInterval(intervalID.current); intervalID.current = null;
-    }
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
 
-    return () => {
-      if (intervalID.current) {
-        clearInterval(intervalID.current); intervalID.current = null;
+    async function poll() {
+      const { isError, status, message, fetchTimeData } = await readEntries(controller.signal);
+      if (controller.signal.aborted) { return; }
+
+      setMessageObj({ isError, status, message });
+      const { last, next } = fetchTimeData;
+      if (last !== null && next !== null) {
+        setFetchTimes({ last, next });
+        timer = setTimeout(poll, fetchIntervalMs);
       }
     }
-  }, [messageObj.isError, messageObj.status, getData]);
+
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [contextObj.isLoggedIn]);
 
   const expandClick = () => {
     statusRef.current?.collapseTable();
@@ -95,7 +84,7 @@ function Start() {
     <ActionContext value={[actionContext]}>
       <div className={`start ${collapseStatus ? "collapseStatus" : ""}`}>
         <div className="grid-item info">
-          <Message messageObj={messageObj} page="start" />
+          <Message messageObj={displayMessage} page="start" />
 
           <Button
             className={`loginButton ${contextObj.isLoggedIn ? "loginButton--loggedIn" : ''} cut`}

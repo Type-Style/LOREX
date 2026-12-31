@@ -1,14 +1,12 @@
 import { useContext } from "react";
 import { ActionContext, Context } from "../context";
-import axios, { AxiosResponse } from "axios";
+import axios from "axios";
 
-export const useGetData = (index: number, fetchIntervalMs: number, setEntries) => {
+export const useGetData = (index: number | (() => number), fetchIntervalMs: number, setEntries: client.ActionContext['setEntries']) => {
 	const [contextObj] = useContext(Context);
 
-	const fetchData = async function () {
+	const fetchData = async function (signal?: AbortSignal) {
 		const token = localStorage.getItem("jwt");
-		let response: AxiosResponse<Models.IEntries>;
-
 		const returnObj: client.entryData = { isError: false, status: 200, message: "", fetchTimeData: { last: null, next: null } }
 
 		if (!token) {
@@ -17,58 +15,42 @@ export const useGetData = (index: number, fetchIntervalMs: number, setEntries) =
 		}
 
 		try {
-			const startTime = Date.now();
-
-			response = await axios<Models.IEntries>({
+			const cursor = typeof index === 'number' ? index : index();
+			const response = await axios<Models.IEntries>({
 				method: 'get',
-				url: "/read?index=" + (Math.max(index - 1, 0)) + "&noCache=" + startTime,
+				url: "/read?index=" + Math.max(cursor - 1, 0) + "&noCache=" + Date.now(),
+				signal,
 				headers: {
 					'Authorization': `Bearer ${token}`
 				}
 			});
+			if (signal?.aborted) { return returnObj; }
 
-			const newEntries: Array<Models.IEntry> = response.data.entries;
-
-			if (newEntries.length) {
-				setEntries((prevEntries: Array<Models.IEntry>) => {
-					let allButLastPrevEntries: Array<Models.IEntry>, mergedEntries: Array<Models.IEntry> = [];
-
-					if (prevEntries.length) {
-						allButLastPrevEntries = prevEntries.slice(0, prevEntries.length - 1);
-						mergedEntries = [...allButLastPrevEntries, ...newEntries];
-					} else {
-						mergedEntries = newEntries;
-					}
-
-					return mergedEntries;
-				});
-
+			const { entries } = response.data;
+			if (cursor === 0) {
+				setEntries(entries);
+			} else if (entries.length) {
+				// Incremental reads include the previous last entry so it can be corrected.
+				setEntries(previous => [...previous.slice(0, -1), ...entries]);
 			}
-
-			const endTime = Date.now();
-			const delay = endTime - startTime;
-
-			returnObj.fetchTimeData.last = endTime;
-			returnObj.fetchTimeData.next = endTime + fetchIntervalMs + delay;
-
-			return returnObj;
-
 		} catch (error) {
+			if (signal?.aborted) { return returnObj; }
 			console.log("error fetching data %o", error);
+			const { response } = error;
 			returnObj.isError = true;
+			returnObj.status = response?.data?.status || response?.status || 499;
+			returnObj.message = response?.data?.message || error.message || "offline";
 
-			if (!error.response) {
-				return { ...returnObj, status: 499, message: error.message || "offline", fetchTimeData: { last: new Date().getTime(), next: new Date().getTime() + fetchIntervalMs } }
-			}
-
-			if (error.response.status == 403 || error.response.status == 401) {
+			if (response?.status === 403 || response?.status === 401) {
 				contextObj.setLogin(false);
-				return { ...returnObj, status: error.response.data.status || error.response.status, message: error.response.data.message || error.message, fetchTimeData: { last: null, next: null } }
+				return returnObj;
 			}
-
-			contextObj.setLogin(true);
-			return { ...returnObj, status: error.response.data.status || error.response.status, message: error.response.data.message || error.message, fetchTimeData: { last: null, next: null } }
+			if (response) { contextObj.setLogin(true); }
 		}
+
+		const last = Date.now();
+		returnObj.fetchTimeData = { last, next: last + fetchIntervalMs };
+		return returnObj;
 	}
 
 	return { fetchData }
