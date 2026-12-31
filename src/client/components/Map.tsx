@@ -30,7 +30,19 @@ function OpenMarkerPopup({ cleanEntries, markerRefs }: {
 }) {
 	const automaticPopup = useRef<string | null>(null);
 	const map = useMapEvent("popupopen", () => { automaticPopup.current = null; });
-	const { getUrlParameterValue } = usePopup();
+	const { getUrlParameterValue, updateUrlParams } = usePopup();
+
+	// An automatic selection survives marker remounts but belongs to this map.
+	useEffect(() => {
+		const pathname = window.location.pathname;
+		return () => {
+			const automatic = automaticPopup.current;
+			if (automatic === null || window.location.pathname !== pathname) { return; }
+			if (getUrlParameterValue("popup", value => value) === automatic) {
+				updateUrlParams("popup");
+			}
+		};
+	}, [getUrlParameterValue, updateUrlParams]);
 
 	useEffect(() => {
 		const readPopup = () => getUrlParameterValue("popup", value => value);

@@ -56,11 +56,49 @@ describe('map popup selection', () => {
 		window.history.replaceState({}, '', '/');
 	});
 
-	it('keeps the linked marker open when the last marker is fresh', async () => {
+	it('keeps the linked marker ahead of fresh points across a full map remount', async () => {
 		window.history.replaceState({}, '', '/?popup=0');
-		render(map());
+		const { unmount } = render(map());
 		await advance(400);
 		expectPopup('0', '50.0000 / 8.0000');
+
+		unmount();
+		expect(popupIndex()).toBe('0');
+		render(map([older, fresh, next]));
+		await advance(400);
+		expectPopup('0', '50.0000 / 8.0000');
+	});
+
+	it('drops only the automatic popup when a replacement map reuses its index', async () => {
+		window.history.replaceState({}, '', '/?keep=value#map');
+		const initial = render(map());
+		await advance(400);
+		expectPopup('1', '50.0000 / 8.0100');
+		fireEvent.click(initial.getByRole('tab', { name: 'speed' }));
+		initial.unmount();
+
+		const url = new URL(window.location.href);
+		expect.soft(url.searchParams.get('popup')).toBeNull();
+		expect(url.searchParams.get('tab')).toBe('speed');
+		expect(url.searchParams.get('keep')).toBe('value');
+		expect(url.hash).toBe('#map');
+
+		const replacement = render(map([older, point(1, 8.012, now + 200), next]));
+		await advance(400);
+		expect(replacement.container.querySelector('[data-entry-index="1"]')).toBeInTheDocument();
+		expect(replacement.getByRole('tab', { name: 'speed' })).toHaveAttribute('aria-selected', 'true');
+		fireEvent.click(replacement.getByRole('tab', { name: 'info' }));
+		expectPopup('2', '50.0000 / 8.0200');
+	});
+
+	it.each(['/?popup=0', '/login?popup=1'])('leaves a newer location %s intact on map unmount', async location => {
+		const { unmount } = render(map());
+		await advance(400);
+		expectPopup('1', '50.0000 / 8.0100');
+		window.history.replaceState({ key: 'other' }, '', location);
+		unmount();
+		expect(window.location.pathname + window.location.search).toBe(location);
+		expect(window.history.state).toEqual({ key: 'other' });
 	});
 
 	it('follows new fresh markers after opening the last marker automatically', async () => {
@@ -86,7 +124,7 @@ describe('map popup selection', () => {
 	});
 
 	it('keeps a manually reopened marker when a new point arrives', async () => {
-		const { container, rerender } = render(map());
+		const { container, rerender, unmount } = render(map());
 		await advance(400);
 		expectPopup('1', '50.0000 / 8.0100');
 		fireEvent.click(container.querySelector('.leaflet-popup-close-button')!);
@@ -97,6 +135,8 @@ describe('map popup selection', () => {
 		rerender(map([older, fresh, next]));
 		await advance(400);
 		expectPopup('1', '50.0000 / 8.0100');
+		unmount();
+		expect(popupIndex()).toBe('1');
 	});
 
 	it('keeps the marker clicked during the opening delay', async () => {
