@@ -40,8 +40,16 @@ const App = () => {
   const [isLoggedIn, setLogin] = useState(loginDefault(userInfo));
   const { mode, setMode } = useColorScheme();
   const prefersDarkMode = useMediaQuery('(prefers-color-scheme: dark)');
-  const [mapToken, setMapToken] = useState<string | null>(null);
-  const [trafficToken, setTrafficToken] = useState<string | null>(null);
+  // A new login replaces userInfo even if isLoggedIn stays true.
+  const activeLogin = isLoggedIn && userInfo;
+  const [tokens, setTokens] = useState<{
+    login: typeof activeLogin;
+    mapToken: string;
+    trafficToken: string;
+  }>();
+  const { mapToken, trafficToken } = tokens?.login === activeLogin
+    ? tokens
+    : { mapToken: null, trafficToken: null };
 
   const contextObj:client.AppContext = { isLoggedIn, setLogin, userInfo, setUserInfo, mode, setMode, prefersDarkMode, mapToken, trafficToken }
 
@@ -56,29 +64,39 @@ const App = () => {
 
 
   useEffect(() => {
-    if (!isLoggedIn || mapToken && trafficToken) {return;}
-    const fetchToken = async (path: string, setState: React.Dispatch<React.SetStateAction<string | null>>) => {
+    if (!activeLogin) { return; }
+    let active = true;
+
+    const fetchToken = async (path: string) => {
       try {
         const token = localStorage.getItem("jwt");
-        const response = await axios.get(path, {
+        const response = await axios.get<{ token: string }>(path, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
         });
-
-        setState(response.data.token);
+        return response.data.token;
       } catch (error) {
-        if (error.response.status >= 400 && error.response.status < 500) {
+        if (!active) { return; }
+        const status = error?.response?.status;
+        if (status >= 400 && status < 500) {
           setLogin(false);
         }
         console.error(`Error fetching ${path}:`, error);
       }
     };
 
-    fetchToken("/read/maptoken", setMapToken);
-    fetchToken("/read/traffictoken", setTrafficToken);
+    Promise.all([
+      fetchToken("/read/maptoken"),
+      fetchToken("/read/traffictoken"),
+    ]).then(([mapToken, trafficToken]) => {
+      if (active && mapToken && trafficToken) {
+        setTokens({ login: activeLogin, mapToken, trafficToken });
+      }
+    });
 
-  }, [isLoggedIn, mapToken, trafficToken]);
+    return () => { active = false; };
+  }, [activeLogin]);
 
   return (
     <Context value={[contextObj]}>
