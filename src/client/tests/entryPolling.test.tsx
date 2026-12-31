@@ -90,6 +90,18 @@ describe('Start entry polling', () => {
 		expect(screen.getByText('C')).toBeInTheDocument();
 	});
 
+	it('clears the only entry from today when a read from index 0 returns empty', async () => {
+		start();
+		await reply(reads[0], [makeEntry({ index: 0, address: 'Today' })]);
+		expect(screen.getByText('Today')).toBeInTheDocument();
+
+		advance();
+		expect(reads[1].index).toBe('0');
+		await reply(reads[1], []);
+		expect(screen.queryByText('Today')).not.toBeInTheDocument();
+		expect(screen.getByText('No Data to be displayed')).toBeInTheDocument();
+	});
+
 	it('refreshes the overlapping entry and keeps the table expandable across an empty midnight refresh', async () => {
 		vi.setSystemTime(new Date(2026, 0, 15, 23, 58, 30));
 		const a = makeEntry({ index: 0, address: 'A', distance: { horizontal: 1250, vertical: 0, total: 1250 } });

@@ -16,9 +16,10 @@ export const useGetData = (index: number | (() => number), fetchIntervalMs: numb
 
 		try {
 			const cursor = typeof index === 'number' ? index : index();
+			const requestIndex = Math.max(cursor - 1, 0);
 			const response = await axios<Models.IEntries>({
 				method: 'get',
-				url: "/read?index=" + Math.max(cursor - 1, 0) + "&noCache=" + Date.now(),
+				url: "/read?index=" + requestIndex + "&noCache=" + Date.now(),
 				timeout: 90_000,
 				signal,
 				headers: {
@@ -28,7 +29,7 @@ export const useGetData = (index: number | (() => number), fetchIntervalMs: numb
 			if (signal?.aborted) { return returnObj; }
 
 			const { entries } = response.data;
-			if (cursor === 0) {
+			if (requestIndex === 0) {
 				setEntries(entries);
 			} else if (entries.length) {
 				// Incremental reads include the previous last entry so it can be corrected.
