@@ -1,6 +1,6 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { Context, ActionContext } from "../context";
-import { LayersControl, MapContainer, TileLayer } from 'react-leaflet'
+import { LayersControl, MapContainer, TileLayer, useMapEvent } from 'react-leaflet'
 import MarkerClusterGroup from "react-leaflet-markercluster";
 import { MapRecenter } from "./MapCenter";
 import { LocationButton } from "./LocationButton";
@@ -18,6 +18,65 @@ import { MapHideSmallCluster } from "./MapHideSmallCluster";
 import { MapZoomLimit } from "./MapZoomLimit";
 import { usePopup } from "../hooks/usePopup";
 
+type MarkersByIndex = Partial<Record<number, L.Marker>>;
+
+function isFresh(entry: Models.IEntry) {
+	return Date.now() - entry.time.recieved <= 60_000;
+}
+
+function OpenMarkerPopup({ cleanEntries, markerRefs }: {
+	cleanEntries: Models.IEntry[];
+	markerRefs: React.RefObject<MarkersByIndex>;
+}) {
+	const automaticPopup = useRef<string | null>(null);
+	const map = useMapEvent("popupopen", () => { automaticPopup.current = null; });
+	const { getUrlParameterValue, updateUrlParams } = usePopup();
+
+	// An automatic selection survives marker remounts but belongs to this map.
+	useEffect(() => {
+		const pathname = window.location.pathname;
+		return () => {
+			const automatic = automaticPopup.current;
+			if (automatic === null || window.location.pathname !== pathname) { return; }
+			if (getUrlParameterValue("popup", value => value) === automatic) {
+				updateUrlParams("popup");
+			}
+		};
+	}, [getUrlParameterValue, updateUrlParams]);
+
+	useEffect(() => {
+		const readPopup = () => getUrlParameterValue("popup", value => value);
+		const popup = readPopup();
+		const linked = popup === null ? undefined : markerRefs.current[parseInt(popup, 10)];
+		const last = cleanEntries.at(-1);
+		const fallback = last && isFresh(last) ? markerRefs.current[last.index] : undefined;
+		if (!linked && !fallback) { return; }
+
+		// The cluster group adds markers asynchronously. Check visibility after the delay.
+		const timeout = setTimeout(() => {
+			stopWaiting();
+			if (readPopup() !== popup) { return; }
+			const visibleLink = linked && map.hasLayer(linked) ? linked : undefined;
+			const followLatest = !visibleLink || popup === automaticPopup.current;
+			const target = followLatest && fallback ? fallback : visibleLink;
+			if (target && !target.isPopupOpen()) {
+				target.openPopup();
+				// Leaflet fires popupopen synchronously. Only remember URLs we opened automatically.
+				if (followLatest) { automaticPopup.current = readPopup(); }
+			}
+		}, 150);
+
+		function stopWaiting() {
+			clearTimeout(timeout);
+			map.off("popupopen popupclose", stopWaiting);
+		}
+		map.on("popupopen popupclose", stopWaiting);
+		return stopWaiting;
+	}, [cleanEntries, getUrlParameterValue, map, markerRefs]);
+
+	return null;
+}
+
 function Map({ entries }: { entries: Array<Models.IEntry> }) {
 	const cleanEntries = entries.filter((entry) => !entry.ignore);
 	const lastEntry = cleanEntries.at(-1);
@@ -27,16 +86,14 @@ function Map({ entries }: { entries: Array<Models.IEntry> }) {
 	const ignoredEntries = showIgnored ? entries.filter((entry) => entry.ignore) : [];
 	const [mapStyle, setMapStyle] = useState(contextObj.mode);
 	const [activeLayer, setActiveLayer] = useState<client.Layer>();
-	const { getUrlParameterValue } = usePopup();
-	const [markersReady, setMarkersReady] = useState(false);
-	const markerRefs = useRef<Record<number, L.Marker>>({});
+	const markerRefs = useRef<MarkersByIndex>({});
 
 	const getClassName = useCallback((entry: Models.IEntry) => {
 		const isStart = entry === cleanEntries[0] || (entry.time.diff && entry.time.diff >= 300);
 		const isEnd = entry === lastEntry;
 		let className = isEnd ? "end" : isStart ? "start" : "none"; // yes end is most recent and is more important than start
 		const iconSize = className != "none" ? 22 : 14;
-		className = (Date.now() - entry.time.recieved) <= 60000 ? "animate " + className : className; // when entry is recent append animate class
+		className = isFresh(entry) ? "animate " + className : className; // when entry is recent append animate class
 
 		if (entry.speed.maxSpeed?.alert) { className += " maxSpeed alert"; }
 		else if (entry.speed.maxSpeed?.warning) { className += " maxSpeed warning"; }
@@ -47,34 +104,10 @@ function Map({ entries }: { entries: Array<Models.IEntry> }) {
 	const handleMarkerRef = useCallback((index: number, marker: L.Marker | null) => {
 		if (marker) {
 			markerRefs.current[index] = marker;
-
-			// When all markers are set, mark ready
-			if (Object.keys(markerRefs.current).length === cleanEntries.length) {
-				setMarkersReady(true);
-			}
+		} else {
+			delete markerRefs.current[index];
 		}
-	}, [cleanEntries.length]);
-
-	useEffect(() => { // opening popups based on URL or most recent marker if fresh
-		if (!markersReady) {return;}
-		const popupIndex = getUrlParameterValue<string>("popup", (value) => {
-      const parsedValue = parseInt(value, 10);
-      return isNaN(parsedValue) ? null : parsedValue.toString();
-    });
-		
-		cleanEntries.forEach(entry => {
-			const marker = markerRefs.current[entry.index];
-			if (!marker) {return;}
-			const parameterMatchesMarker = popupIndex === entry.index.toString();
-			const isLastMarker = entry === lastEntry;
-			const iconObj = getClassName(entry);
-			if ((iconObj.className.includes("animate") && isLastMarker) || parameterMatchesMarker) {
-				setTimeout(() => { // mandatory for marker inside cluster group
-					marker.openPopup();
-				}, 150);
-			}
-		});
-	}, [markersReady, cleanEntries, getClassName, getUrlParameterValue, lastEntry]);
+	}, []);
 
 	if (!contextObj.userInfo) {
 		return <strong className="noData cut">No Login</strong>
@@ -199,6 +232,7 @@ function Map({ entries }: { entries: Array<Models.IEntry> }) {
 					/>
 				))}
 
+				<OpenMarkerPopup cleanEntries={cleanEntries} markerRefs={markerRefs} />
 				<MultiColorPolyline key={lastEntry.index + 0.75} cleanEntries={cleanEntries} />
 			</MapContainer>
 		</div >
