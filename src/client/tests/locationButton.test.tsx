@@ -110,3 +110,20 @@ it('releases a failed watch and allows a successful retry', () => {
 	fix(50, 8);
 	expect(marker()).toBeInTheDocument();
 });
+
+it('removes the marker on POSITION_UNAVAILABLE and ignores late fixes until retry', () => {
+	const { watches, click, fail, fix, marker } = startTracking();
+	fix(50, 8);
+	expect(marker()).toBeInTheDocument();
+
+	fail();
+	expect(watches.size).toBe(0);
+	expect(marker()).toBeNull();
+	fix(51, 9);
+	expect(marker()).toBeNull();
+
+	click();
+	expect(watches.size).toBe(1);
+	fix(52, 10);
+	expect(marker()).toBeInTheDocument();
+});
